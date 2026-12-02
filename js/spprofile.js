@@ -9,8 +9,9 @@
   'use strict';
   // Elo of each level from head-to-head games (tools/build-strength.js, 1,000 two-player games a pair):
   // difference = 400·log10(p / (1 − p)), rounded to 10, Easy anchored at 1200. Ladder of 2026-10-27:
-  // Medium beats Easy 78.8% (+230), Hard beats Medium 67.6% (+130) and Easy 92.6% (+440): Hard = mean of 1560 and 1640.
-  const LEVELS = [{ id: 'easy', name: 'Easy', rating: 1200 }, { id: 'medium', name: 'Medium', rating: 1430 }, { id: 'hard', name: 'Hard', rating: 1600 }];
+  // Medium beats Easy 78.8% (+230). 2026-12-01 (Hard looks ahead, 100 games a pair): Hard beats Medium 98% (+680)
+  // and Easy 99% (+800): Hard = mean of 2110 and 2000.
+  const LEVELS = [{ id: 'easy', name: 'Easy', rating: 1200 }, { id: 'medium', name: 'Medium', rating: 1430 }, { id: 'hard', name: 'Hard', rating: 2050 }];
   const RANK = { easy: 0, medium: 1, hard: 2 };
 
   const won = c => !!(c.last && c.last.won);
