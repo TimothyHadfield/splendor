@@ -16,6 +16,9 @@ Read `progress.md` first.
   touching a number. Art is our own SVG (`js/art.js`), wording is our own. No publisher art or rulebook text.
 - Tests: `node tests/engine.test.js` (~25 s) and `node tests/online.test.mjs`. `node tools/mutants.js` proves the
   tests catch 9 deliberately broken rules (~3 min).
-- Strength numbers: `node tools/build-strength.js 1000` (~7 min) rewrites `js/strength-data.js`. Rerun after any
-  change to `js/bots.js`; the level "?" note in `js/app.js` reads the numbers from that file.
+- Strength numbers: `node tools/build-strength.js 100 --pairs hard:medium --keep-cards` (one pair, ~20 min; Hard
+  searches since 2026-12-01) rewrites its pair in `js/strength-data.js`. Rerun after any change to `js/bots.js` or
+  `js/brain.js`; the level "?" note in `js/app.js` reads the numbers from that file.
+- Computer strength: `node tests/arena.mjs hard base:hard [--players 3] [--cities]` vs the frozen old Hard
+  (`tests/baseline-ai.js`, never edit it); method and results in `docs/ai-strength.md`. Fair play: `node tests/fair.test.js`.
 - Tim's global rules apply: $0, no permission prompts, explicit `git add` paths, nothing inside `.claude` folders.
