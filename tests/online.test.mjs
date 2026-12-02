@@ -6,6 +6,8 @@ import { createLocal } from '../js/online.js';
 const require = createRequire(import.meta.url);
 const { game, viewFromSnap } = require('../js/online-game.js');
 const Engine = require('../js/engine.js');
+const Bots = require('../js/bots.js'); // the same module online-game.js uses
+if (Bots.SEARCH) { Bots.SEARCH.sims = Number(process.env.SIMS || 30); Bots.SEARCH.maxMs = 0; } // Hard's look-ahead on a small budget: quick
 
 let pass = 0;
 const ok = label => { pass++; console.log('  PASS  ' + label); };

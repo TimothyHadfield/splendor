@@ -1,6 +1,7 @@
 // What a game counts as in My stats, and how a challenge is graded. node tests/profile.test.js
 const E = require('../js/engine.js');
 const B = require('../js/bots.js');
+if (B.SEARCH) { B.SEARCH.sims = Number(process.env.SIMS || 30); B.SEARCH.maxMs = 0; } // Hard's look-ahead on a small budget: quick, repeatable
 const P = require('../js/spprofile.js');
 const C = require('../js/challenges.js');
 const { mulberry } = require('../tools/measure.js');

@@ -5,6 +5,9 @@ const assert = require('node:assert/strict');
 const E = require('../js/engine.js');
 const B = require(process.env.BOTS ? path.resolve(process.env.BOTS) : '../js/bots.js');
 const { mulberry } = require('../tools/measure.js');
+// Hard looks ahead (js/brain.js). Here it runs on a small fixed budget (SIMS, default 60 play-outs a move instead of
+// 600) so the ladder runs in minutes; the shipped budget is only stronger (tests/arena.mjs measures it).
+if (B.SEARCH) { B.SEARCH.sims = Number(process.env.SIMS || 60); B.SEARCH.maxMs = 0; }
 
 let pass = 0, fail = 0;
 function t(label, fn) { try { fn(); pass++; console.log('  PASS  ' + label); } catch (e) { fail++; console.log('  FAIL  ' + label + ' :: ' + e.message.split('\n')[0]); } }

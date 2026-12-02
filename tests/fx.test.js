@@ -24,7 +24,9 @@ require('../js/fx.js');
 const FX = globalThis.FX;
 const Sfx = require('../js/sfx.js');
 const E = require('../js/engine.js');
-const Bots = require('../js/bots.js');
+// the games are only fixtures for the sound mapping: played by the Hard of before 2026-12-01 (tests/baseline-ai.js),
+// so they stay the same games this test was written against (its alert-count estimate is tuned to them)
+const Bots = require('./baseline-ai.js');
 const { mulberry } = require('../tools/measure.js');
 const sum = a => a.reduce((s, x) => s + x, 0);
 

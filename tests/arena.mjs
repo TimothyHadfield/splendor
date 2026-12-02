@@ -73,7 +73,9 @@ function load(spec) {
   const file = i < 0 ? 'new' : spec.slice(0, i);
   const [level, style] = (i < 0 ? spec : spec.slice(i + 1)).split('@');
   const p = file === 'new' ? path.join(here, '../js/bots.js') : file === 'base' ? path.join(here, 'baseline-ai.js') : path.resolve(file);
-  return { spec, bots: require(p), level, style: style || null };
+  const bots = require(p);
+  if (bots.SEARCH) { bots.SEARCH.maxMs = 0; if (process.env.SIMS) bots.SEARCH.sims = Number(process.env.SIMS); } // fixed work only: repeatable
+  return { spec, bots, level, style: style || null };
 }
 const A = load(args[0]), B = load(args[1]);
 

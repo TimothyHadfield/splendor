@@ -3,7 +3,7 @@
 // node tests/fit-state.js  -> prints JSON { four, two } (each a localStorage 'splendor.v1' value)
 'use strict';
 const E = require('../js/engine.js');
-const B = require('../js/bots.js');
+const B = require('./baseline-ai.js'); // the Hard of before 2026-12-01 (planner only): same crowded saves as always, instantly
 
 function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 

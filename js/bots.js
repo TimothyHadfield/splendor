@@ -3,9 +3,9 @@
    decide(view, seat, level, rng) -> action        levels: 'easy' | 'medium' | 'hard'
    explain(view, seat) -> { action, why, scores } (the Hard player's choice, for hints/study) */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./cards.js'), require('./engine.js'));
-  else root.SpBots = factory(root.SpCards, root.SpEngine);
-})(typeof self !== 'undefined' ? self : this, function (Cards, Engine) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./cards.js'), require('./engine.js'), require('./brain.js'));
+  else root.SpBots = factory(root.SpCards, root.SpEngine, root.SpBrain);
+})(typeof self !== 'undefined' ? self : this, function (Cards, Engine, Brain) {
   'use strict';
   const { CARDS, NOBLES, CITIES, POSTS, WIN_POINTS, MAX_TOKENS } = Cards;
   const sum = a => a.reduce((s, x) => s + x, 0);
@@ -33,7 +33,10 @@
   const MOD_W = {
     posts: { medium: { post: 1, bonus: 0.5 }, hard: { post: 1.2, freeGem: 0.5 } },
   };
-  const nudge = W => (W.rng && W.jit ? 1 + W.jit * (W.rng() - 0.5) : 1);
+  // the Hard computer's look-ahead budget: play-outs per decision (fixed work, so a game replays the same on any
+  // device for the same random numbers) and a wall-clock safety cap for slow phones
+  const SEARCH = { sims: 600, maxMs: 900 };
+  const nudge = W =>(W.rng && W.jit ? 1 + W.jit * (W.rng() - 0.5) : 1);
 
   function visibleCards(v) {
     const out = [];
@@ -346,6 +349,14 @@
     rng = rng || Math.random;
     if (level === 'easy') return easy(v, seat, rng);
     const st = level === 'hard' && STYLES[style] ? STYLES[style].w : {};
+    // Hard in the base game and the Cities variant: the look-ahead brain (js/brain.js) plays the game out from
+    // each sensible move many times and keeps the one that wins most. Modules keep the planner below.
+    if (level === 'hard' && Brain && !v.mod && SEARCH.sims > 0) {
+      // play-outs get longer with more players, so the budget shrinks with them (2p 600, 3p 400, 4p 300)
+      const sims = Math.max(1, Math.round(SEARCH.sims * 2 / (v.n || 2)));
+      const r = Brain.search(v, seat, { sims, maxMs: SEARCH.maxMs, W: Object.assign({}, Brain.W0, st) }, rng);
+      if (r) return r.action;
+    }
     const mw = v.mod && MOD_W[v.mod] && typeof level !== 'object' ? MOD_W[v.mod][LEVELS[level] ? level : 'hard'] : null;
     const W = Object.assign({}, typeof level === 'object' ? level : (LEVELS[level] || LEVELS.hard), mw || {}, st, { rng });
     return smart(v, seat, W).action;
@@ -361,5 +372,5 @@
     return p.points + sum(p.bonus) * 0.45 + p.nobles.length * 0 + future * 0.6 + sum(p.gems.slice(0, 5)) * 0.08 + p.gems[5] * 0.12;
   }
 
-  return { decide, explain, evalFor, LEVELS, STYLES, plan };
+  return { decide, explain, evalFor, LEVELS, STYLES, plan, SEARCH };
 });

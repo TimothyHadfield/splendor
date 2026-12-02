@@ -3,6 +3,9 @@ const assert = require('node:assert/strict');
 const Cards = require('../js/cards.js');
 const E = require('../js/engine.js');
 const Bots = require('../js/bots.js');
+// Hard looks ahead (js/brain.js); these rules tests only need its moves to be legal, so a small budget keeps them quick
+// (SIMS=600 runs the shipped budget: passed 37/37 on 2026-12-01 in 31 min).
+if (Bots.SEARCH) { Bots.SEARCH.sims = Number(process.env.SIMS || 30); Bots.SEARCH.maxMs = 0; }
 const { mulberry } = require('../tools/measure.js');
 const { CARDS, NOBLES } = Cards;
 const sum = a => a.reduce((s, x) => s + x, 0);
