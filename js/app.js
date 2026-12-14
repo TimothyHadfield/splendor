@@ -174,7 +174,7 @@
     } else if (table && table.online) backToLocal();
     if (snap.status === 'closed' || snap.status === 'left') {
       store.online = false; save();
-      if (snap.status === 'closed') toast('The room was closed');
+      if (snap.status === 'closed') { toast('The room was closed'); if (PF) PF.cancel('online'); } // not your loss
     }
     if (ui.tab === 'play') renderPlay();
   }
@@ -372,7 +372,7 @@
 
   // ================================================================== PLAY
   const vPlay = $('#v-play');
-  const renderPlay = safely(function () { vPlay.classList.remove('tbl-surface', 'tbl-wood-dark', 'on-table'); if (table) renderGame(); else if (ui.online) renderOnline(); else renderSetup(); }, 'play');
+  const renderPlay = safely(function () { logSync(); vPlay.classList.remove('tbl-surface', 'tbl-wood-dark', 'on-table'); if (table) renderGame(); else if (ui.online) renderOnline(); else renderSetup(); }, 'play');
 
   function renderOnline() {
     const s = net.snap;
@@ -400,6 +400,7 @@
     } else {
       body = '<div class="panel"><span class="label">Your name</span>' +
         '<input class="txt" id="on-name" maxlength="20" autocomplete="nickname" placeholder="Name" value="' + esc(store.settings.name || '') + '">' +
+        (SP ? window.Profile.challengeHTML() : '') +
         '<button class="btn primary" data-on="create" id="on-create" style="width:100%">Create a room</button>' +
         '<p class="muted small" style="margin:0">Uses your number of players and computer level. Open seats can be friends or computers.</p></div>' +
         '<div class="panel"><span class="label">Join a friend</span><div class="row">' +
@@ -437,6 +438,7 @@
       '<div class="row"><span class="label grow">Computer</span>' + qBtn(strengthNote()) + '</div>' +
       '<div class="seg" data-set="level">' + ['easy', 'medium', 'hard'].map(l => '<button aria-pressed="' + (s.level === l) + '" data-v="' + l + '">' + LV_NAME[l] + '<small>' + LEVEL_NOTE[l] + '</small></button>').join('') + '</div>' +
       '<div class="setrow" style="min-height:40px"><div class="grow row" style="gap:6px"><b>Cities variant</b>' + qBtn('From the Cities of Splendor expansion: no nobles; 3 city tiles instead. Taking a city (enough points plus the bonuses shown) ends the game after the round, and only city holders can win.') + '</div><label class="switch"><input type="checkbox" data-setup-sw="cities"' + (s.cities ? ' checked' : '') + '><span></span></label></div>' +
+      (P && s.seats.indexOf('human') < 0 ? P.challengeHTML() : '') +
       '<button class="btn primary" data-start id="deal" style="width:100%">Deal</button>' +
       '<div class="morerow"><button class="btn" data-on="open" id="open-online">Play online</button>' +
       (P ? '<button class="btn" data-daily id="daily-btn">' + (dailyDone() ? 'Daily ✓' : 'Daily') + '</button>' : '') +
@@ -477,7 +479,7 @@
     const module = opt.module !== undefined ? opt.module : (opt.daily || opt.tutorial || opt.challenge ? undefined : modOn());
     const state = E.setup(kinds.length, { cities: opt.cities != null ? opt.cities : (opt.daily || opt.tutorial ? false : s.cities), target, firstSeat: opt.firstSeat, module }, rng, names);
     store.game = { state, kinds, level, levels, styles, started: Date.now(), lastHuman: 0, study: { rec: [], race: [[0, state.players.map(() => 0)]] },
-      undo: [], helped: false, hinted: false, recorded: false, myTurns: 0, reserves: 0,
+      undo: [], fresh: true, helped: false, hinted: false, recorded: false, myTurns: 0, reserves: 0,
       daily: opt.daily || null, tutorial: !!opt.tutorial, challenge: opt.challenge || null };
     ui.study = store.game.study;
     table = new LocalTable(store.game);
@@ -493,7 +495,7 @@
   // last move, the computers' replies undone too. The game then counts as "with help" (not rated).
   function undoShown() {
     const g = table && !table.online ? table.g : null;
-    return !!(g && soloVsComputers(g) && !g.daily && !g.tutorial && !g.challenge);
+    return !!(g && soloVsComputers(g) && !g.daily && !g.tutorial && !g.challenge && !isChal());
   }
   function canUndo() { return undoShown() && !table.g.state.over && !!(table.g.undo && table.g.undo.length); }
   function undo() {
@@ -510,15 +512,39 @@
   // ---- My stats (js/profile.js + js/spprofile.js): one result per finished game vs computers.
   // Leaving after your first move counts as a loss; Hint or Undo makes it "with help" (not rated).
   const SP = window.SpProfile && window.Profile ? window.SpProfile : null;
+  /** The game log follows the table: opens the record, or carries it on after a reload (repeats are ignored). */
+  const PF = SP ? window.Profile : null;
+  function logSync() {
+    if (!PF) return;
+    if (!net.connecting && !store.online && !(net.snap && net.snap.status === 'playing')) PF.settle(false, 'online');
+    if (table && table.online) {
+      const s = table.snap, v = s.pub ? SpOnlineGame.viewFromSnap(s) : null;
+      if (!v || s.mySeat < 0) return;
+      const lv = (s.options && s.options.level) || 'hard', cpu = s.seats.filter(x => x.kind === 'computer').length;
+      if (!v.over) PF.begin({ slot: 'online', key: s.code, mode: 'online', players: v.players.length, seat: SP.details(v, s.mySeat).seat, variant: SP.variant(v), opp: cpu ? Array(cpu).fill(lv) : null });
+      else if (PF.openGame('online')) { const w = v.result.winners, me = w.indexOf(s.mySeat) >= 0;
+        PF.recordResult({ mode: 'online', won: me && w.length === 1, draw: me && w.length > 1, log: Object.assign(SP.details(v, s.mySeat, { study: ui.study }), { slot: 'online' }) }); }
+      return;
+    }
+    const g = store.game;
+    if (!g) { PF.settle(false); return; }
+    if (!countsInStats(g)) { PF.settle(false); return; }
+    if (g.recorded || g.state.over) return;
+    const d = SP.details(g.state, 0, g);
+    PF.begin({ key: g.started, mode: 'computer', level: g.level, players: d.players, seat: d.seat, variant: d.variant, opp: g.kinds.map((k, i) => (k === 'computer' ? (g.levels && g.levels[i]) || g.level : null)).filter(Boolean), daily: !!g.daily, challenge: g.fresh ? undefined : false });
+  }
+  const isChal = () => !!PF && PF.isChallenge(table && table.online ? 'online' : 'g');
+  const chalOpen = slot => { const o = PF && PF.openGame(slot); return !!(o && o.c); };
   function recordGame() {
     const g = table && !table.online ? table.g : null;
     if (!SP || !g || g.recorded || g.tutorial || g.challenge || !soloVsComputers(g)) return null;
-    if (!g.state.over && !g.myTurns) return null; // dealt and left at once: not a game
+    if (!g.state.over && !g.myTurns) { if (PF) PF.abandon(); return null; } // dealt and left at once: not a game
     g.recorded = true;
     let out = null;
     try {
       const r = SP.result({ state: g.state, me: 0, level: g.level, helped: g.helped, daily: !!g.daily, myTurns: g.myTurns, reserves: g.reserves });
       if (g.daily) r.date = g.daily; // a Daily finished after midnight still belongs to the day it was dealt
+      r.log = Object.assign(SP.details(g.state, 0, g), g.state.over ? {} : { abort: true });
       out = window.Profile.recordResult(r);
     } catch (e) { /* the stats never stop the game */ }
     save();
@@ -738,7 +764,7 @@
     }).join('');
     const postsTile = v.mod === 'posts' ? Art.postsMini([0, 1, 2, 3, 4].map(i => v.players.map((p, j) => ((p.posts || []).indexOf(i) >= 0 ? SEAT_COL[j] : null)).filter(Boolean)), 'noble pmini').replace('<svg ', '<svg data-posts="1" id="posts-tile" role="button" ') : '';
     const tgt = v.target || 15;
-    const rnd = '<div class="rnd">' + (v.finalRound && !v.over ? '<span class="final">Final round</span><br>' : '') + 'Round <b>' + (Math.floor(v.turns / v.n) + 1) + '</b>' + (tgt !== 15 && !isCities ? ' · to ' + tgt : '') +
+    const rnd = '<div class="rnd">' + (isChal() ? PF.markHTML(table.online ? 'online' : 'g') + '<br>' : '') + (v.finalRound && !v.over ? '<span class="final">Final round</span><br>' : '') + 'Round <b>' + (Math.floor(v.turns / v.n) + 1) + '</b>' + (tgt !== 15 && !isCities ? ' · to ' + tgt : '') +
       qBtn(isCities ? 'A city comes to you at the end of your turn once you have its prestige and bonuses (grey = that many of one colour; "other" = one colour not already shown). Then the round finishes; only city holders can win, most points first.' :
         'First to ' + tgt + ' prestige ends the game, but the round is finished so everyone has the same number of turns. Most points wins; a tie goes to whoever bought fewer cards.') + '</div>';
     const nobles = '<div class="nobles' + (postsTile ? ' more' : '') + '"><div class="ntiles">' + nob + postsTile + '</div>' + rnd + '</div>';
@@ -939,7 +965,7 @@
   function actionBar(v, seat, my) {
     const me = v.players[seat];
     const undoBtn = my && canUndo() ? '<button class="btn ghost" data-undo id="undo" aria-label="Undo your last move"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>' : '';
-    const hintBtn = undoBtn + (store.settings.hints && my && v.phase === 'main' ? '<button class="btn ghost" data-hint id="hint">Hint</button>' : '');
+    const hintBtn = undoBtn + (!isChal() && store.settings.hints && my && v.phase === 'main' ? '<button class="btn ghost" data-hint id="hint">Hint</button>' : '');
     if (v.over) {
       const w = v.result.winners;
       return '<div class="say"><b>' + (w.length > 1 ? 'Shared win' : esc(w[0] === seat ? 'You win!' : v.players[w[0]].name + ' wins')) + '</b> · ' + v.players.map(p => p.points).join(' – ') + '</div>' +
@@ -1342,13 +1368,15 @@
       if (!b) return;
       closeSheet();
       if (b.dataset.m === 'log') sheet('Game log', '<ul class="log">' + logHTML(v, mySeat()) + '</ul>');
+      if (PF && b.dataset.m !== 'log' && chalOpen(online ? 'online' : 'g')) { PF.confirmQuit(online ? 'online' : 'g').then(yes => { if (yes) (online ? leaveOnline : endLocalGame)(); }); return; }
       if (b.dataset.m === 'leave') confirmBox(v.over ? 'Leave this room?' : 'Leave this online game? A computer takes your seat.', 'Leave', leaveOnline);
       if (b.dataset.m === 'new') newGameAsk();
       if (b.dataset.m === 'quit') confirmBox('Quit this game?' + (quitLoses() ? ' It counts as a loss in My stats.' : ''), 'Quit', () => { endLocalGame(); });
     });
   }
   function newGameAsk() {
-    if (table && !table.online && !table.g.state.over) confirmBox('Start a new game? This one ends' + (quitLoses() ? ' and counts as a loss in My stats.' : '.'), 'New game', endLocalGame);
+    if (chalOpen()) PF.confirmQuit().then(yes => { if (yes) endLocalGame(); });
+    else if (table && !table.online && !table.g.state.over) confirmBox('Start a new game? This one ends' + (quitLoses() ? ' and counts as a loss in My stats.' : '.'), 'New game', endLocalGame);
     else endLocalGame();
   }
   // a game vs computers that would be recorded in My stats (not the guided game, a challenge or friends on this device)

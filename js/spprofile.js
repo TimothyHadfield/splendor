@@ -37,10 +37,25 @@
     if (!root.Profile) return false;
     root.Profile.init({
       game: 'splendor', levels: LEVELS, achievements: ACH, draws: true,
-      modes: { computer: { name: 'vs computer' }, help: { name: 'With help' }, online: { hide: true } },
+      modes: { computer: { name: 'vs computer' }, help: { name: 'With help' }, online: { name: 'Online' } }, log: LOG,
       daily: { title: 'Daily deal', onPlay: () => onDaily && onDaily() },
     });
     return true;
+  }
+
+  /** Names for the Stats tab (the game log, kit 2.0). */
+  const LOG = { scoreName: 'Points', othersName: 'Best opponent', roundsName: 'Your turns', note: 'No undo or hints. Quitting is a loss.',
+    x: { cards: { name: 'Cards bought' }, nob: { name: 'Nobles', dp: 1 }, res: { name: 'Cards reserved' }, big: { name: 'Cards worth 4+', dp: 1 }, ppt: { name: 'Points per turn', dp: 2 }, same: { name: 'Moves like Hard', pct: true } } };
+  const MODS = { orient: 'Orient', posts: 'Trading posts', forts: 'Strongholds' };
+  const variant = s => (s.mode === 'cities' ? 'Cities' : s.mod ? MODS[s.mod] || s.mod : 'Base game') + (s.target && s.target !== 15 ? ', to ' + s.target : '');
+  /** One game's numbers. s = engine state or online view, me = my seat, g = { myTurns, reserves, study } */
+  function details(s, me, g) {
+    const C = (root.SpCards || require('./cards.js')).CARDS, p = s.players[me], rec = (g && g.study && g.study.rec || []).filter(r => r.seat === me);
+    const turns = (g && g.myTurns) || rec.length || null;
+    return { score: p.points, others: s.players.filter((_, i) => i !== me).map(q => q.points), rounds: turns, players: s.players.length, variant: variant(s),
+      seat: s.start == null ? null : (me - s.start + s.players.length) % s.players.length + 1,
+      x: { cards: p.cards.length, nob: p.nobles.length, res: g && g.reserves != null ? g.reserves : null, big: p.cards.filter(id => C[id].points >= 4).length, ppt: turns ? p.points / turns : null,
+        same: rec.length ? rec.filter(r => r.same).length / rec.length : null } };
   }
 
   /** What a game adds up to for seat `me` (s = the engine state; `turns` = my turns taken; `reserved` = my reserves). */
@@ -71,7 +86,7 @@
     return { mode, level: mode === 'computer' ? g.level : null, won: w, draw, score: extra.points, daily: !!g.daily, extra };
   }
 
-  const api = { LEVELS, ACH, DAILY, RANK, init, summary, result };
+  const api = { LEVELS, ACH, DAILY, RANK, LOG, variant, details, init, summary, result };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.SpProfile = api;
 })(typeof window !== 'undefined' ? window : globalThis);
