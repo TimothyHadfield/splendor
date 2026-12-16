@@ -135,11 +135,13 @@
   const net = { room: null, snap: null, busy: false, sentV: null, timer: null, connecting: false, savedLast: false };
   function loadOnline() {
     if (net.room) return Promise.resolve(net.room);
-    return import(new URL('js/online.js?v=a3d0418b', location.href).href).then(mod => {
+    return import(new URL('js/online.js?v=9e5f984d', location.href).href).then(mod => {
       if (net.room) return net.room;
       net.room = mod.createOnline({ game: SpOnlineGame.game, gameId: 'splendor', botDelayMs: 800 });
       net.room.on('change', onNet);
       net.room.on('error', msg => { unbusy(); toast(String(msg)); if (ui.tab === 'play') renderPlay(); });
+      // "Find players" under Create a room; it stays there across re-renders by itself (runs once: the room is made once)
+      mod.findPlayers({ online: net.room, code: '#on-code', join: '#on-join', create: '#on-create' });
       return net.room;
     });
   }
@@ -206,7 +208,7 @@
     const name = store.settings.name || 'Player';
     const codeEl = $('#on-code');
     const code = codeEl ? codeEl.value.trim().toUpperCase() : '';
-    if (k === 'join' && code.length !== 5) { toast('Room codes have 5 letters'); return; }
+    if (k === 'join' && !/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { toast('Type the room code'); return; }
     if (net.connecting) return;
     net.connecting = true; renderPlay();
     let r;
