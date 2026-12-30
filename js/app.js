@@ -430,7 +430,7 @@
     const demo = [CARDS.findIndex(c => c.level === 1 && c.points === 1 && c.bonus === 3), CARDS.findIndex(c => c.level === 2 && c.points === 2 && c.bonus === 1), CARDS.findIndex(c => c.level === 3 && c.points === 4 && c.bonus === 2)];
     const P = window.Profile && SP ? window.Profile : null;
     vPlay.innerHTML = '<div class="setup">' +
-      '<div class="hero"><img src="icon.svg" alt=""><div class="grow"><h1>Splendor Lab</h1><p>Play Splendor with turns-to-afford on every card.</p></div>' +
+      '<div class="hero"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><div class="grow"><h1>Splendor Lab</h1><p>Play Splendor with turns-to-afford on every card.</p></div>' +
       '<div class="hero-btns">' + (P ? '<button class="btn small ghost pf-open" data-stats id="my-stats">' + P.avatarSVG(P.avatar, 20) + 'My stats</button>' : '') +
       (SC ? '<button class="btn small ghost" data-rules id="rules-btn">Rules</button>' : '') + '</div></div>' +
       '<div class="demo-row">' + demo.map(id => Art.card(id)).join('') + Art.chip(5) + '</div>' +
@@ -753,7 +753,7 @@
 
     // the other players, sitting across the table: name plate, their card columns, gems and the cards in their hand
     const seatsRow = v.players.map((p, i) => i === seat ? '' : seatHTML(p, i, v, away(i))).join('');
-    const status = '<div class="status"><div class="seats-row n' + (v.players.length - 1) + '">' + seatsRow + '</div><button class="icon-btn" data-menu aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button></div>';
+    const status = '<div class="status"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><div class="seats-row n' + (v.players.length - 1) + '">' + seatsRow + '</div><button class="icon-btn" data-menu aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button></div>';
 
     // nobles
     const choose = (v.phase === 'noble' || v.phase === 'city') && my;
