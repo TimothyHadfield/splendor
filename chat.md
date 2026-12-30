@@ -88,3 +88,8 @@
 - **Built:** `js/brain.js`, Hard path in `js/bots.js` (`SEARCH`), `tests/arena.mjs` (seeded, seats rotated) + frozen `tests/baseline-ai.js`, `tests/fair.test.js`, `tools/brain-time.js`, `tools/build-strength.js --pairs/--keep-cards`; strength note numbers + Hard Elo 2050.
 - **Verified:** arena old vs old 49.8% (400). New vs old: 2p 99.2% (120), Cities 2p 100% (80), 3p 95.0% (60), 4p 89.6% (48), Cities 3p 93.8% (48). vs Medium 98%, vs Easy 99%. CPU/move median ~150 ms. Fair 6/6 (self-check catches a peeker). Engine 37 (also at full budget), online 6, fx 13, modules 21, profile 13, ladder 10.
 - **Open:** real-iPhone speed; Hint/Study still the planner; Cards-tab stats + challenge pars from the old Hard.
+
+## 2026-12-30 — online games logged by match, not room code (friend-ratings builder)
+- **Asked** (friends-elo plan, phase 4 slice 2): two online games in a row on the same 2-digit room code gave only one record.
+- **Built:** the log key is online.js `matchId` (game + code + the room's age); shared online.js c3c49b24 (`matchId`, invite links, `noTakeover`; Splendor uses only the first).
+- **Verified:** 6 of 7 test files green (ladder not affected: computers only). The two-games proof itself was run in Connect Four and Checkers, not here.

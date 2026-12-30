@@ -135,7 +135,7 @@
   const net = { room: null, snap: null, busy: false, sentV: null, timer: null, connecting: false, savedLast: false };
   function loadOnline() {
     if (net.room) return Promise.resolve(net.room);
-    return import(new URL('js/online.js?v=9e5f984d', location.href).href).then(mod => {
+    return import(new URL('js/online.js?v=c3c49b24', location.href).href).then(mod => {
       if (net.room) return net.room;
       net.room = mod.createOnline({ game: SpOnlineGame.game, gameId: 'splendor', botDelayMs: 800 });
       net.room.on('change', onNet);
@@ -523,7 +523,7 @@
       const s = table.snap, v = s.pub ? SpOnlineGame.viewFromSnap(s) : null;
       if (!v || s.mySeat < 0) return;
       const lv = (s.options && s.options.level) || 'hard', cpu = s.seats.filter(x => x.kind === 'computer').length;
-      if (!v.over) PF.begin({ slot: 'online', key: s.code, mode: 'online', players: v.players.length, seat: SP.details(v, s.mySeat).seat, variant: SP.variant(v), opp: cpu ? Array(cpu).fill(lv) : null });
+      if (!v.over) PF.begin({ slot: 'online', key: s.matchId || s.code, mode: 'online', players: v.players.length, seat: SP.details(v, s.mySeat).seat, variant: SP.variant(v), opp: cpu ? Array(cpu).fill(lv) : null });
       else if (PF.openGame('online')) { const w = v.result.winners, me = w.indexOf(s.mySeat) >= 0;
         PF.recordResult({ mode: 'online', won: me && w.length === 1, draw: me && w.length > 1, log: Object.assign(SP.details(v, s.mySeat, { study: ui.study }), { slot: 'online' }) }); }
       return;
