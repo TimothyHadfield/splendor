@@ -132,10 +132,12 @@
   }
 
   // ------------------------------------------------------------------ online
-  const net = { room: null, snap: null, busy: false, sentV: null, timer: null, connecting: false, savedLast: false };
+  const net = { room: null, snap: null, busy: false, sentV: null, timer: null, connecting: false, savedLast: false, joining: false };
+  const kitRoom = () => { try { return !!localStorage.getItem('online.splendor'); } catch (e) { return false; } };
+  if (kitRoom()) store.online = true;   // a reload without internet dropped our own mark, but the kit kept the room: try it again
   function loadOnline() {
     if (net.room) return Promise.resolve(net.room);
-    return import(new URL('js/online.js?v=b68202f2', location.href).href).then(mod => {
+    return import(new URL('js/online.js?v=e980ca45', location.href).href).then(mod => {
       if (net.room) return net.room;
       net.room = mod.createOnline({ game: SpOnlineGame.game, gameId: 'splendor', botDelayMs: 800 });
       net.room.on('change', onNet);
@@ -183,7 +185,7 @@
   function leaveOnline() {
     const r = net.room;
     store.online = false; ui.online = false; save();
-    backToLocal(); resetSel();
+    net.snap = null; backToLocal(); resetSel();
     if (r) r.leave().catch(() => {});
     renderPlay();
   }
@@ -192,6 +194,7 @@
     if (k === 'open') { ui.online = true; renderPlay(); loadOnline().catch(() => toast('Online play couldn’t load. Check your internet.')); return; }
     if (k === 'back') {
       if (net.snap && net.snap.status === 'lobby') { confirmBox('Leave this room?', 'Leave', leaveOnline); return; }
+      if (net.joining) { leaveOnline(); return; }   // still asking the host: stop asking
       ui.online = false; renderPlay(); return;
     }
     if (k === 'start') {
@@ -215,10 +218,10 @@
     try {
       const room = await loadOnline();
       if (k === 'create') r = await room.createRoom({ name, seats: onlineSeatsFromSettings(), options: { level: store.settings.level, cities: store.settings.cities, module: store.settings.cities ? null : (modOn() || null) } });
-      else r = await room.joinRoom(code, name);
+      else { net.joining = true; r = await room.joinRoom(code, name); }
     } catch (e) { r = { ok: false, message: 'Online play couldn’t load. Check your internet.' }; }
-    net.connecting = false;
-    if (r.ok) { store.online = true; save(); } else toast(r.message);
+    net.connecting = net.joining = false;
+    if (r.ok) { store.online = true; save(); } else if (!r.left) toast(r.message);   // left = went away before the host answered
     renderPlay();
   }
 
@@ -329,6 +332,7 @@
       }
       return;
     }
+    if (net.joining) leaveOnline();   // still asking the host: stop asking
     const h = (location.hash || '').slice(1);
     showTab((e.state && TABS.indexOf(e.state.tab) >= 0 && e.state.tab) || (TABS.indexOf(h) >= 0 ? h : 'play'), false);
   });
@@ -518,7 +522,7 @@
   const PF = SP ? window.Profile : null;
   function logSync() {
     if (!PF) return;
-    if (!net.connecting && !store.online && !(net.snap && net.snap.status === 'playing')) PF.settle(false, 'online');
+    if (!net.connecting && !store.online && !kitRoom() && !(net.snap && net.snap.status === 'playing')) PF.settle(false, 'online');
     if (table && table.online) {
       const s = table.snap, v = s.pub ? SpOnlineGame.viewFromSnap(s) : null;
       if (!v || s.mySeat < 0) return;
@@ -1595,8 +1599,8 @@
     ui.online = true; net.connecting = true; renderPlay();
     loadOnline().then(r => r.resume()).then(ok => {
       net.connecting = false;
-      if (!ok) { store.online = false; ui.online = false; save(); }
-      renderPlay();
+      if (!ok) { store.online = false; ui.online = false; }
+      save(); renderPlay();
     }).catch(() => { net.connecting = false; store.online = false; ui.online = false; save(); renderPlay(); });
   }
   if (!table && !store.online) offerTutorial();
