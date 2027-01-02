@@ -10,6 +10,6 @@ await check({
   move: async (p) => { await p.waitForFunction(() => __sp.state().turn === 0); await p.evaluate(() => __sp.act(SpEngine.legal(__sp.state(), 0)[0])); await p.waitForTimeout(700); }, resume: () => {},
   leave: async (p) => { await p.locator('[data-menu]').first().click(); await p.waitForTimeout(250); await p.click('[data-m="quit"]'); },
   lost: () => { const s = JSON.parse(localStorage['splendor.v1']); s.game = null; localStorage['splendor.v1'] = JSON.stringify(s); },
-  finish: async (p) => { for (let i = 0; i < 1500; i++) { if (await p.evaluate(() => { const s = __sp.state(); if (!s || s.over) return 1; if (s.turn === 0) { const l = SpEngine.legal(s, 0); __sp.act(l.find((a) => a.t === 'buy') || l[Math.floor(Math.random() * l.length)]); } return 0; })) return; await p.waitForTimeout(60); } },
+  finish: async (p) => { for (let i = 0; i < 1500; i++) { if (await p.evaluate(() => { const s = __sp.state(); if (!s || s.over) return 1; if (s.turn === 0 && s.phase === 'discard') { const h = s.players[0].gems, g = h.map(() => 0); for (let n = h.reduce((a, b) => a + b, 0) - 10, c = 0; n > 0; c++) { g[c] = Math.min(n, h[c]); n -= g[c]; } __sp.act({ t: 'discard', g }); } else if (s.turn === 0) { const l = SpEngine.legal(s, 0); __sp.act(l.find((a) => a.t === 'buy') || l[Math.floor(Math.random() * l.length)]); } return 0; })) return; await p.waitForTimeout(60); } },
   finishMs: 5000, need: ['n', 'f', 'k', 'l', 'v', 'o', 'sc', 'os'], x: ['cards', 'nob', 'res', 'big', 'ppt', 'same'],
 });
