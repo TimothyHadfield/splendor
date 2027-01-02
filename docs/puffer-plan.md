@@ -1,8 +1,8 @@
 # splendor-puffer as our top 2-player Splendor computer: measure first
 
 ## NEXT STEP (2027-01-02)
-**State:** bridge, arena and workflow are written. The rehearsal with the small uncounted screen is started by a push to
-`puffer-run/rehearse`: `gh run list -R TimothyHadfield/splendor --branch puffer-run/rehearse`. No counted game played.
+**State:** the rehearsal is playing: **run 53282648461**, commit `be6543e`, started 10:09 UTC, at most 80 minutes. Its build
+and bridge steps have passed (numbers not read yet); the small uncounted screen is playing. No counted game played.
 
 1. Read its `report` artifact (`gh run download <id> -R TimothyHadfield/splendor -n report -D <new empty folder>`). Check:
    BRIDGE OK, every planted mistake caught, `self` exactly 50%.
