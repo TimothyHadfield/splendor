@@ -1,0 +1,65 @@
+name: expert build
+# Builds the Expert computer's files (js/expert/) from one pinned splendor-puffer commit. Runs only on pushes to
+# `expert-build`. Its moves are compared with the measured player's. Download the artifact `expert` and commit what
+# docs/puffer-plan.md, "On the site", says.
+on:
+  push:
+    branches: ['expert-build']
+permissions:
+  contents: read
+env:
+  PUFFER: 1a03a24a8ef6c0658b6d6c8acf843657cae17539
+  PUFFERLIB: https://files.pythonhosted.org/packages/7c/e1/5292f9b69c6263707b40ba04a87e6b9bcc177281d31092f77afd90c412f1/pufferlib-3.0.0.tar.gz
+  PUFFERLIB_SHA: 7df3a3e3f5f894d78d2a1f5374097890aec01473183e748abefe4f3faa10eaa9
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: The measured player at one commit (the same steps as puffer.yml)
+        run: |
+          pip install -q torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy==1.26.4 gymnasium==0.29.1
+          git clone -q https://github.com/Oswfrans/splendor-puffer "$RUNNER_TEMP/puffer"
+          cd "$RUNNER_TEMP/puffer" && git checkout -q "$PUFFER"
+          # our rules: with only 2 colours left you take both; theirs also lets you take 1
+          sed -i 's/if (avail_colors <= 2 \&\& avail_colors >= 1) {/if (avail_colors == 1) {/' env/splendor.h
+          git diff | grep -c '^+    if (avail_colors == 1) {' | grep -qx 1
+          curl -fsSL -o "$RUNNER_TEMP/pl.tar.gz" "$PUFFERLIB"
+          echo "$PUFFERLIB_SHA  $RUNNER_TEMP/pl.tar.gz" | sha256sum -c
+          cp -r "$GITHUB_WORKSPACE/tests/puffer-shim" "$RUNNER_TEMP/shim"
+          mkdir "$RUNNER_TEMP/shim/pufferlib/ocean"
+          tar -xzf "$RUNNER_TEMP/pl.tar.gz" -O pufferlib-3.0.0/pufferlib/ocean/env_binding.h > "$RUNNER_TEMP/shim/pufferlib/ocean/env_binding.h"
+          echo "PYTHONPATH=$RUNNER_TEMP/shim" >> "$GITHUB_ENV"
+          PYTHONPATH="$RUNNER_TEMP/shim" python env/build.py
+      - name: Network as plain numbers
+        run: python tests/expert-net.py "$RUNNER_TEMP/puffer" "$RUNNER_TEMP/net"
+      - name: Compiler
+        run: |
+          git clone -q https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          cd "$RUNNER_TEMP/emsdk" && ./emsdk install 6.0.6 >/dev/null && ./emsdk activate 6.0.6 >/dev/null
+      - name: Program
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh" 2>/dev/null
+          OUT="$GITHUB_WORKSPACE/out"; mkdir -p "$OUT"
+          emcc tools/expert-player.c -I"$RUNNER_TEMP/puffer/env" -I"$RUNNER_TEMP/net" -std=gnu11 -O3 -msimd128 -ffp-contract=off -Wall -Wno-unused-function \
+            -sSTANDALONE_WASM --no-entry -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=16777216 -o "$OUT/player.wasm"
+          cp "$RUNNER_TEMP/net/net.bin" "$OUT/"
+          cp "$RUNNER_TEMP/puffer/LICENSE" "$OUT/LICENSE-splendor-puffer"
+          cp "$RUNNER_TEMP/emsdk/upstream/emscripten/LICENSE" "$OUT/LICENSE-emscripten"
+          cp "$RUNNER_TEMP/emsdk/upstream/emscripten/system/lib/libc/musl/COPYRIGHT" "$OUT/LICENSE-musl"
+          (cd "$OUT" && sha256sum player.wasm net.bin LICENSE-* | tee SHA256SUMS; ls -l; gzip -9 -k -c net.bin | wc -c)
+          node -e 'WebAssembly.compile(require("fs").readFileSync("out/player.wasm")).then(m => { console.log(WebAssembly.Module.imports(m), WebAssembly.Module.exports(m).map(e => e.name).join(" ")); if (WebAssembly.Module.imports(m).length) process.exit(1); })'
+      - name: The measured player's moves on fixed positions, and ours
+        run: |
+          set -o pipefail
+          node tests/expert-positions.mjs "$RUNNER_TEMP/puffer" out "$RUNNER_TEMP/net/looks.json" out/expert-positions.json 2>&1 | tee out/report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: expert, path: out, retention-days: 30 }
