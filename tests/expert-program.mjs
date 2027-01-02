@@ -9,8 +9,8 @@ export const X = createRequire(import.meta.url)(process.env.SP_EXPERT || '../js/
 /** A pretend Worker; `sent` collects every message it gets. */
 export function worker(dir = path.join(here, '../js/expert'), sent = []) {
   const w = { terminate() {} }, self = { location: { href: 'http://x/js/expert-worker.js' }, postMessage: d => setTimeout(() => w.onmessage && w.onmessage({ data: d }), 0) };
-  const fetch = async u => { const b = readFileSync(path.join(dir, path.basename(new URL(u).pathname))); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
-  vm.runInNewContext(readFileSync(path.join(here, '../js/expert-worker.js'), 'utf8'), { self, fetch, URL, WebAssembly, Uint8Array, Int8Array, Error, Promise, Array, String });
+  const fetch = async u => { const b = readFileSync(path.join(dir, path.basename(new URL(u).pathname))); return new Response(b); };
+  vm.runInNewContext(readFileSync(path.join(here, '../js/expert-worker.js'), 'utf8'), { self, fetch, URL, WebAssembly, performance, Blob, Math, Uint8Array, Int8Array, Error, Promise, Array, String });
   w.postMessage = m => { sent.push(m); self.onmessage({ data: m }); };
   return w;
 }

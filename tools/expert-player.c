@@ -292,20 +292,24 @@ static void set_table(void) {
 /* One look at what stands in OBS: P is filled, the value comes back (for the checks). */
 float EXPORT(look)(void) { net(OBS); return V; }
 
-/* The number of the move it picks after `tries` tries. */
-int EXPORT(act)(int tries, uint32_t hi, uint32_t lo) {
+/* A decision in pieces, so that the page's clock can end it: begin (one look at the position itself), then more tries
+   as long as there is time, then the number of the move it likes best so far. All at once it is the original search. */
+static void tries(int n) {
     static float leaf[SPLENDOR_OBS_DIM];
     uint8_t need;
-    if (tries < 1 || tries > MAX_TRIES) return -1;
-    set_table();
-    LANE.nodes = NODES;
-    LANE.max_nodes = MAX_TRIES + 1;
-    splendor_puct_lane_begin(&LANE, &ENV, 1.5f, ((uint64_t)hi << 32) | lo);
-    for (int i = 0; i <= tries; i++) {
+    for (int i = 0; i < n; i++) {
         splendor_puct_lane_select(&LANE, &ENV, leaf, &need);
         if (!need) continue;
         net(leaf);
         splendor_puct_lane_backup(&LANE, P, V);
     }
-    return splendor_puct_lane_best_action(&LANE);
 }
+void EXPORT(begin)(uint32_t hi, uint32_t lo) {
+    set_table();
+    LANE.nodes = NODES;
+    LANE.max_nodes = MAX_TRIES + 1;
+    splendor_puct_lane_begin(&LANE, &ENV, 1.5f, ((uint64_t)hi << 32) | lo);
+    tries(1);
+}
+void EXPORT(more)(int n) { tries(n); }
+int EXPORT(best)(void) { return splendor_puct_lane_best_action(&LANE); }

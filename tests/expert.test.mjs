@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { toAction } from './puffer-bridge.mjs';   // the measured player's own numbering
 import { X, program } from './expert-program.mjs';
 const require = createRequire(import.meta.url), at = f => new URL('../' + f, import.meta.url), read = f => readFileSync(at(f));
@@ -104,9 +104,24 @@ test('a failure is an error, and the next load starts afresh', async () => {
   await assert.rejects(x.choose(E.view(s, s.turn), s.nobles), /unexpected answer 99/); assert.equal(x.ready, false);
 });
 
+test('loading: silence is an error, a slow download that goes on is not', async () => {
+  await assert.rejects(X.create(() => ({ terminate() {}, postMessage() {} }), 60).load(), /no answer/);
+  let w; const slow = X.create(() => { w = { terminate() {}, postMessage(m) { let n = 0; const t = setInterval(() => { if (n++ < 8) w.onmessage({ data: { id: m.id, more: true } }); else { clearInterval(t); w.onmessage({ data: { id: m.id, table } }); } }, 20); } }; return w; }, 90);
+  await slow.load(); assert.equal(slow.ready, true);
+});
+
+test('one clock for a whole turn: every step gets what the steps before it left', async () => {
+  const ms = []; const x = X.create(() => { const w = { terminate() {}, postMessage(m) { if (m.load) return setTimeout(() => w.onmessage({ data: { id: m.id, table } })); ms.push(m.ms); setTimeout(() => w.onmessage({ data: { id: m.id, a: 60, n: ms.length < 3 ? m.n : 4 } }), 40); } }; return w; });
+  const s = E.setup(2, {}, rng(3), null); s.players[s.turn].gems = [4, 3, 3, 2, 1, 0]; s.phase = 'discard';
+  await x.choose(E.view(s, s.turn), s.nobles, { ms: 100 });
+  assert.equal(ms.length, 3); assert.equal(ms[0], 100); assert.ok(ms[1] <= 65 && ms[1] > 0 && ms[2] < ms[1], ms.join()); assert.deepEqual(x.count, { steps: 3, cut: 1 });
+  await x.choose(E.view(s, s.turn), s.nobles, { ms: 100 }); assert.ok(ms[3] < 10, 'still the same turn');
+  s.turns++; await x.choose(E.view(s, s.turn), s.nobles, { ms: 100 }); assert.equal(ms[6], 100, 'a new turn');
+});
+
 test('the files are the built ones, and the offline list does not find them', () => {
   const sums = read('js/expert/SHA256SUMS').toString().trim().split('\n').map(l => l.trim().split(/\s+/));
-  assert.equal(sums.length, 3);
+  assert.deepEqual(sums.map(s => s[1]).sort(), readdirSync(at('js/expert')).filter(f => f !== 'SHA256SUMS').sort());
   for (const [sum, f] of sums) assert.equal(createHash('sha256').update(read('js/expert/' + f)).digest('hex'), sum, f);
   const js = read('js/expert-worker.js').toString(), at2 = f => sums.find(s => s[1] === f)[0].slice(0, 8);
   assert.ok(js.includes(`'${at2('player.wasm')}-${at2('net.bin')}'`));
@@ -116,7 +131,7 @@ test('the files are the built ones, and the offline list does not find them', ()
 
 test('the shipped program plays what the measured player played', { skip: !RUN }, async () => {
   const x = program(); let wrong = 0;
-  for (const r of rows) { const a = await x.choose(r.v, r.slots, { tries: 128, seed: [Math.floor(r.seed / 2 ** 32), r.seed % 2 ** 32] }); if (JSON.stringify(a) !== JSON.stringify(r.a)) wrong++; }
+  for (const r of rows) { const a = await x.choose(r.v, r.slots, { tries: 128, ms: 1e9, seed: [Math.floor(r.seed / 2 ** 32), r.seed % 2 ** 32] }); if (JSON.stringify(a) !== JSON.stringify(r.a)) wrong++; }
   assert.equal(wrong, 0, `${wrong} of ${rows.length}`);
   assert.ok(rows.length > 150 && ['main', 'discard', 'noble'].every(p => rows.some(r => r.v.phase === p)));
 });
@@ -129,5 +144,5 @@ test('the shipped program wins clearly against Medium and is only told bytes', {
     if (s.result.winners.join() === String(g % 2)) wins++;
   }
   assert.ok(wins >= 8, `${wins} of 10`);
-  assert.ok(sent.filter(m => !m.load).every(m => Object.keys(m).sort().join() === 'b,id,n,s' && m.b.length === 354 && m.n === X.TRIES));
+  assert.ok(sent.filter(m => !m.load).every(m => Object.keys(m).sort().join() === 'b,id,ms,n,s' && m.b.length === 354 && m.n === X.TRIES));
 });

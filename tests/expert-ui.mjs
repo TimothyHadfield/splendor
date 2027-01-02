@@ -94,9 +94,9 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   ok(`${name}: sixteen turns against it`, await play(p, 16, 60000)); await p.waitForTimeout(600); await shot('game');
   ok(`${name}: it is named Expert and recorded as that`, await p.evaluate(() => { const s = window.__sp.state(), g = window.__sp.game(); return s.players[1].name === 'Expert' && g.level === 'expert' && g.slots.length === 3; }));
   const asked = (await p.evaluate(() => window.__asked)).filter(x => !x.load);
-  ok(`${name}: asked only on its own turn, and only with its table, the tries and a random start`, asked.length >= 6 && asked.every(x => x.turn === 1 && x.keys === 'b,id,n,s' && x.bytes === 354 && x.n === asked[0].n), { asked: asked.length, tries: asked[0] && asked[0].n });
+  ok(`${name}: asked only on its own turn, and only with its table, the tries, a random start and the time left`, asked.length >= 6 && asked.every(x => x.turn === 1 && x.keys === 'b,id,ms,n,s' && x.bytes === 354 && x.n === asked[0].n), { asked: asked.length, tries: asked[0] && asked[0].n });
   // 5. the answer sheet, and the time an action takes there and back
-  const r = await p.evaluate(async rows => { let wrong = 0; const ms = []; for (const r of rows) { const t = performance.now(), a = await window.SpExpert.choose(r.v, r.slots, { tries: 128, seed: [Math.floor(r.seed / 2 ** 32), r.seed % 2 ** 32] }); ms.push(performance.now() - t); if (JSON.stringify(a) !== JSON.stringify(r.a)) wrong++; } return { wrong, mean: Math.round(ms.reduce((a, b) => a + b, 0) / ms.length), worst: Math.round(Math.max(...ms)) }; }, sheet);
+  const r = await p.evaluate(async rows => { let wrong = 0; const ms = []; for (const r of rows) { const t = performance.now(), a = await window.SpExpert.choose(r.v, r.slots, { tries: 128, ms: 1e9, seed: [Math.floor(r.seed / 2 ** 32), r.seed % 2 ** 32] }); ms.push(performance.now() - t); if (JSON.stringify(a) !== JSON.stringify(r.a)) wrong++; } return { wrong, mean: Math.round(ms.reduce((a, b) => a + b, 0) / ms.length), worst: Math.round(Math.max(...ms)) }; }, sheet);
   ok(`${name}: same move as the measured player in ${sheet.length} positions (128 tries; ms an action)`, r.wrong === 0, r);
   // 6. no internet
   await p.waitForTimeout(1500); down = true;
@@ -114,6 +114,17 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   ok(`${name}: put away, the message stays on the table`, /Expert could not load. Tap to try again/.test(await p.textContent('.say')));
   await p.click('.say'); await p.waitForSelector('[data-ex=again]'); noProgram = false; late = 0; await p.click('[data-ex=again]');
   ok(`${name}: trying again goes on with the same game`, await play(p, 2, 40000));
+  // a challenge game the Expert can't go on with is not the player's loss
+  await p.click('[data-menu]'); await p.waitForTimeout(300); await p.click('[data-m="quit"]'); await p.waitForTimeout(400);
+  const yes = await p.$('.confirm-back [data-c=yes]'); if (yes) await yes.click();
+  await p.waitForSelector('#deal'); await p.evaluate(() => window.Profile.setChallenge(true)); await p.click('#deal');
+  await p.waitForFunction(() => window.__sp.state() && window.Profile.isChallenge('g')); const had = await p.evaluate(() => window.Profile.stats().losses);
+  await p.evaluate(async () => { for (const k of await caches.keys()) { const x = await caches.open(k); for (const r of await x.keys()) if (/js\/expert\//.test(r.url)) await x.delete(r); } });
+  noProgram = true; await p.reload(); await p.waitForFunction(() => window.__sp && window.__sp.state());
+  for (let i = 0; i < 300 && !(await p.$('.btn[data-ex=other]')); i++) { await step(p); await p.waitForTimeout(60); }
+  const chal = await p.evaluate(() => window.Profile.isChallenge('g')); await p.click('.btn[data-ex=other]'); await p.waitForTimeout(700);
+  const now = await p.evaluate(() => ({ losses: window.Profile.stats().losses, open: !!window.Profile.openGame('g'), game: !!window.__sp.state(), asked: !!document.querySelector('.pf-dlg, .confirm-back') }));
+  ok(`${name}: in a challenge game "another level" is free: no question, no loss`, chal && now.losses === had && !now.open && !now.game && !now.asked, { chal, had, ...now });
   ok(`${name}: no sideways scroll, no page errors`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !errs.length, errs);
   await b.close();
 }

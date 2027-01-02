@@ -35,7 +35,7 @@ const act = (s, r) => {
 let made = 0, same = 0, slow = [0, 0], i = 0;
 async function note(v, slots, seed) {
   const t0 = performance.now(), a = await choose(px, v, slots, 128, seed), t1 = performance.now();
-  const b = await ours.choose(v, slots, { tries: 128, seed: [Math.floor(seed / 2 ** 32), seed % 2 ** 32] }); slow[0] += t1 - t0; slow[1] += performance.now() - t1;
+  const b = await ours.choose(v, slots, { tries: 128, ms: 1e9, seed: [Math.floor(seed / 2 ** 32), seed % 2 ** 32] }); slow[0] += t1 - t0; slow[1] += performance.now() - t1;
   const w = Object.assign({}, v); delete w.log; delete w.last; delete w.result;
   rows.push({ v: w, slots, seed, a });
   if (JSON.stringify(a) === JSON.stringify(b)) same++; else console.log('differs', JSON.stringify(a), JSON.stringify(b), 'turn', v.turns, v.phase);

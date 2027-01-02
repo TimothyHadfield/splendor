@@ -54,7 +54,7 @@ jobs:
           cp "$RUNNER_TEMP/puffer/LICENSE" "$OUT/LICENSE-splendor-puffer"
           cp "$RUNNER_TEMP/emsdk/upstream/emscripten/LICENSE" "$OUT/LICENSE-emscripten"
           cp "$RUNNER_TEMP/emsdk/upstream/emscripten/system/lib/libc/musl/COPYRIGHT" "$OUT/LICENSE-musl"
-          (cd "$OUT" && sha256sum player.wasm net.bin LICENSE-* | tee SHA256SUMS; ls -l; gzip -9 -k -c net.bin | wc -c)
+          (cd "$OUT" && sha256sum player.wasm net.bin LICENSE-splendor-puffer | tee SHA256SUMS; ls -l; gzip -9 -k -c net.bin | wc -c)
           node -e 'WebAssembly.compile(require("fs").readFileSync("out/player.wasm")).then(m => { console.log(WebAssembly.Module.imports(m), WebAssembly.Module.exports(m).map(e => e.name).join(" ")); if (WebAssembly.Module.imports(m).length) process.exit(1); })'
       - name: The measured player's moves on fixed positions, and ours
         run: |

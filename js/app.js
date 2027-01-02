@@ -525,7 +525,10 @@
       const b = e.target.closest('[data-ex]:not(#sheet)');
       if (!b) return;
       exWait++; exClose();
-      if (b.dataset.ex === 'again') { const go = exGo; if (go) go(); } else if (table && !table.online) newGameAsk();
+      if (b.dataset.ex === 'again') { const go = exGo; if (go) go(); return; }
+      if (!table || table.online) return;
+      if (PF) PF.cancel('g');                       // not the player's fault: never a loss
+      table.g.recorded = true; endLocalGame();
     });
   }
   function exClose() { if (exOpen()) { closeSheet(); dropOverlay(); } }

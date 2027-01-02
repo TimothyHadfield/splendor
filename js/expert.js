@@ -14,7 +14,9 @@
   const { CARDS, NOBLES } = Cards;
   const TRIES = 128;                                // the measured number of tries a step (docs/puffer-plan.md)
   const MEASURED = { score: 81.3, games: 800 };     // against Hard (the same file)
+  const TURN_MS = 1800;                             // thinking time for a whole turn, all its steps together
   const STEP_MS = 20000;                            // no answer after this long = broken
+  const QUIET_MS = 20000;                           // loading: not a byte for this long = broken (a slow download may take its time)
   const WORKER = 'js/expert-worker.js?v=1';
   const BYTES = 354, SIZE = [40, 30, 20], TRIPLES = [], PAIRS = [];
   for (let a = 0; a < 5; a++) for (let b = a + 1; b < 5; b++) { PAIRS.push([a, b]); for (let c = b + 1; c < 5; c++) TRIPLES.push([a, b, c]); }
@@ -104,8 +106,9 @@
   const dice = () => { const r = new Uint32Array(2); crypto.getRandomValues(r); return Array.from(r); };
 
   /** start() makes the worker (tests hand in a pretend one). */
-  function create(start) {
-    let w = null, loading = null, ids = null, seq = 0;
+  function create(start, quiet) {
+    let w = null, loading = null, ids = null, seq = 0, turn = '', spent = 0;
+    const count = { steps: 0, cut: 0 };             // decisions, and how many the clock cut short
     const waiting = new Map();
     function fail(err) {                            // everything waiting fails; the next load() starts afresh
       const all = [...waiting.values()];
@@ -117,7 +120,8 @@
       return new Promise((res, rej) => {
         if (!w) { rej(new Error('expert: not loaded')); return; }
         const id = ++seq;
-        waiting.set(id, { res, rej, timer: ms ? setTimeout(() => fail(new Error('expert: no answer')), ms) : 0 });
+        const x = { res, rej, arm() { clearTimeout(x.timer); x.timer = setTimeout(() => fail(new Error('expert: no answer')), ms); } };
+        x.arm(); waiting.set(id, x);
         w.postMessage(Object.assign({ id }, msg));
       });
     }
@@ -128,21 +132,27 @@
         w.onmessage = e => {
           const d = e.data || {}, x = waiting.get(d.id);
           if (d.error) return fail(new Error(d.error));
+          if (d.more) { if (x) x.arm(); return; }                // still loading
           if (x) { waiting.delete(d.id); clearTimeout(x.timer); x.res(d); }
         };
         w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); fail(new Error('expert: ' + (e && e.message || 'worker'))); };
       } catch (e) { w = null; return Promise.reject(e); }
-      loading = ask({ load: true }).then(d => { try { ids = numbers(d.table); } catch (e) { fail(e); throw e; } return d; });
+      loading = ask({ load: true }, quiet || QUIET_MS).then(d => { try { ids = numbers(d.table); } catch (e) { fail(e); throw e; } return d; });
       return loading;
     }
-    /** v: E.view(state, seat) of the seat to move. o (tests): { tries, seed } */
+    /** v: E.view(state, seat) of the seat to move. o (tests): { tries, seed, ms = time for the whole turn } */
     function choose(v, slots, o) {
       o = o || {};
-      const seed = () => o.seed || dice();
-      return load().then(() => decide(v, slots, ids, b => ask({ b, n: o.tries || TRIES, s: seed() }, STEP_MS).then(a => a.a)))
+      const key = v.turns + '|' + v.turn, n = o.tries || TRIES, all = o.ms || TURN_MS;
+      if (key !== turn) { turn = key; spent = 0; }          // returning gems or picking a noble still belongs to the same turn
+      const step = b => {
+        const t0 = performance.now();
+        return ask({ b, n, s: o.seed || dice(), ms: Math.max(0, all - spent) }, STEP_MS).then(a => { spent += performance.now() - t0; count.steps++; if (a.n < n) count.cut++; return a.a; });
+      };
+      return load().then(() => decide(v, slots, ids, step))
         .catch(e => { fail(e); throw e; });
     }
-    return { load, choose, get ready() { return !!ids; } };
+    return { load, choose, count, get ready() { return !!ids; } };
   }
 
   const page = typeof window !== 'undefined' && typeof Worker !== 'undefined' ? create(() => new Worker(WORKER)) : null;
