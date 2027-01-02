@@ -1,15 +1,13 @@
 # splendor-puffer as our top 2-player Splendor computer: measure first
 
 ## NEXT STEP (2027-01-02)
-**State:** the rehearsal is playing: **run 53282648461**, commit `be6543e`, started 10:09 UTC, at most 80 minutes. Its build
-and bridge steps have passed (numbers not read yet); the small uncounted screen is playing. No counted game played.
+**State:** the rehearsal (run 53282648461) is read, the stop rule said go on with search alone. **The counted run is
+playing: run 53283808376**, commit `342d710`, all 4 jobs seen in their games step. Never push to `puffer-run/counted`
+again: that would start a second one. Not read yet.
 
-1. Read its `report` artifact (`gh run download <id> -R TimothyHadfield/splendor -n report -D <new empty folder>`). Check:
-   BRIDGE OK, every planted mistake caught, `self` exactly 50%.
-2. Apply the stop rule below. If it says go on: write seed and sizes here and in `tests/puffer-run.json`
-   (`{"seed": .., "z": 2.24, "deals": {"net": .., "search": ..}, "tries": {"net": 0, "search": 128}}`, seed not 900),
-   commit, then `git push origin puffer:puffer-run/counted`, once.
-3. Read once, write the result here, report. Nothing goes on the site or to main from this plan.
+1. When it is finished, read its `report` artifact (`gh run download 53283808376 -R TimothyHadfield/splendor -n report -D
+   <new empty folder>`), once. Write the result here, commit, push, report.
+2. Nothing goes on the site or to main from this plan. A new level and its name are Tim's.
 
 **Limits:** at most 4 jobs at once, 6 job-hours in total with the rehearsal, 38 unfinished jobs over all our repos.
 
