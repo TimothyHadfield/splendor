@@ -1,0 +1,61 @@
+# The deeper look-ahead for 3 and 4 players and Cities (docs/look-ahead-plan.md). Plain Node. Never touches the site.
+# Start a step: push a branch named look-run/<name> that holds .github/look-run.json, e.g. {"step": "screen"}
+# What each step runs, with all sizes and seeds: tools/look/job.js.
+name: look
+on:
+  push:
+    branches: ['look-run/**']
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      step: ${{ steps.p.outputs.step }}
+      parts: ${{ steps.p.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - id: p
+        run: node tools/look/job.js plan | tee -a "$GITHUB_OUTPUT"
+      - name: Tests first
+        run: node tests/look.test.js
+      - if: steps.p.outputs.step == 'speed'
+        name: Speed
+        run: |
+          mkdir -p ~/.claude/tools && (cd ~/.claude/tools && npm init -y >/dev/null && npm i playwright >/dev/null && npx playwright install --with-deps chromium >/dev/null)
+          node tools/look/speed.js 60
+          node tools/look/phone.mjs 4
+          node tools/look/phone.mjs 1
+  play:
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: node tools/look/job.js run ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: '${{ needs.plan.outputs.step }}-${{ matrix.part }}', path: out/, retention-days: 90 }
+  result:
+    needs: play
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { path: all }
+      - run: node tools/look/job.js merge all | tee -a "$GITHUB_STEP_SUMMARY"

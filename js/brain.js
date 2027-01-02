@@ -718,5 +718,10 @@
     return { share: out, plies: a[PLIES], points: Ws.map((w, i) => a[P0 + i * PS + PT]) };
   }
 
-  return { search, policyAction, fastGame, W0, DEF };
+  // the fast rules and the planner for a deeper search built on top (tools/look/search.js); nothing above uses this
+  const core = { SIZE, P0, PS, PT, NRES, RES, BANK, MKT, DPOS, DEND, TURN, OVER, NP, FINAL, TAKE, TAKE2, RESERVE, RESDECK, PASS,
+    CA, CT, CR, CV, CS, TO, TS, nC: () => nC, nTO: () => nTO, seed, rnd, fromView, dealBlind, toAction, candidates, discardSets,
+    plan, choose, takeOptions, applyAct, endTurn, playOut, share, affordable };
+
+  return { search, policyAction, fastGame, W0, DEF, core };
 });
