@@ -5,8 +5,9 @@
 push to `puffer-run/counted` again. Next question: how strong is it with only as many tries as fit in about 1 second?
 
 1. The speed run (53286028583) is read, see "What the site would need".
-2. The second counted run plays 256 and 64 tries a move: one push to `puffer-run/fast`, then
-   `gh run list -R TimothyHadfield/splendor --branch puffer-run/fast`. Read its `report` once, write the result here.
+2. **The second counted run (256 and 64 tries a move) is playing: run 53286321382**, commit `3cf44c9`, all 4 jobs seen in
+   their games step. Never push to `puffer-run/fast` again. When finished: `gh run download 53286321382 -R
+   TimothyHadfield/splendor -n report -D <new empty folder>`, read once, write the result here.
 3. Nothing goes on the site or to main from this plan. A new level and its name are Tim's.
 
 ## What the site would need (2027-01-02, nothing built)
