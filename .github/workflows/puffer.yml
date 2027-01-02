@@ -67,7 +67,7 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           C=tests/puffer-run.json; SEED=$(jq -r .seed $C); mkdir out
-          for ARM in net search; do
+          for ARM in $(jq -r '.deals | keys[]' $C); do
             N=$(jq -r ".deals[\"$ARM\"]" $C); T=$(jq -r ".tries[\"$ARM\"]" $C); pids=""
             for i in 0 1 2 3; do
               s=$((4 * PART + i)); node tests/puffer-arena.mjs play "$RUNNER_TEMP/puffer" $T $N $SEED $s 16 out/$ARM-$s.json & pids="$pids $!"
@@ -95,7 +95,7 @@ jobs:
         run: |
           set -o pipefail
           Z=$(jq -r .z tests/puffer-run.json); bad=0
-          for ARM in net search; do node tests/puffer-arena.mjs sum "counted $ARM" $Z parts/part-*/$ARM-*.json 2>&1 | tee -a report.txt || bad=1; done
+          for ARM in $(jq -r '.deals | keys[]' tests/puffer-run.json); do node tests/puffer-arena.mjs sum "counted $ARM" $Z parts/part-*/$ARM-*.json 2>&1 | tee -a report.txt || bad=1; done
           exit $bad
       - uses: actions/upload-artifact@v4
         if: always()

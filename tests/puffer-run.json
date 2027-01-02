@@ -1,0 +1,6 @@
+{
+  "seed": 4127,
+  "z": 2.24,
+  "deals": { "search": 400 },
+  "tries": { "search": 128 }
+}

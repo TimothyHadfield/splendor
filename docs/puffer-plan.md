@@ -66,5 +66,18 @@ installed: one C header is taken from the published package (by checksum) and `t
   run. If only net fails this, the counted run has search alone.
 - **Counted run:** a match passes when the lower end of its range is above 50%. With two matches the range is wider than
   95% (z = 2.24), so both together hold at 95%; the plain 95% range is reported beside it. Played once, read once.
-- **Sizes and seed:** planned seed 4127 and 400 deals (800 games) for each match, fewer only if the time measured in the
-  rehearsal does not fit the limits. Final numbers are written here before the first counted game.
+- **Sizes and seed (final, set before any counted game; `tests/puffer-run.json`):** seed 4127, **search alone**, 400 deals
+  (800 games), as planned before the screen. The wider range (z = 2.24) stays although one match is left: that is only
+  stricter. Expected cost (reasoned): 4 jobs of about 20 to 25 minutes.
+
+## Rehearsal (run 53282648461, measured 2027-01-02, one 9-minute job; not counted)
+- **Bridge OK:** 24 whole games, 1551 positions with the same table, legal moves and input to the net; its move was legal
+  on all 1527 where it was asked. All 6 planted mistakes caught. Only 1 choice between nobles came up.
+- **No hidden cards used:** the hidden cards differed between the two tables in all 1551 positions; the net's input was
+  the same every time and the search gave the same answer in 170 of 170.
+- Hard against itself: exactly 50.0% (16 games).
+- **Screen, 80 games each:** search 67 wins, 1 shared, 12 losses = 84.4% (95% 77.2 to 91.5); net alone 47 wins, 33 losses
+  = 58.8% (95% 47.7 to 69.8). **Stop rule: search goes on. Net reaches below 50%, so it is not in the counted run.** That
+  is "not shown stronger", not "shown even": 80 games are few.
+- **Time an action** on a GitHub computer, in Python: search 568 ms (longest 1767), net 5 ms, our Hard 88 ms. So search
+  used about 6 times Hard's time. Nothing is known yet about its speed in a web page or on an iPhone.
