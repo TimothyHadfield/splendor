@@ -17,10 +17,10 @@ const STEPS = {
   speed: { parts: 0 },
   // which form? not counted
   dev: { parts: 4, seed: 700000, minutes: 25, matches: [
-    ...tables('as Hard, more games (flat)', look({ sims: 2400, deep: 'flat' }), A.hard, 48),
-    ...tables('its own next moves (me)', look({ sims: 2400, deep: 'me' }), A.hard, 48),
-    ...tables('rivals choose too (all)', look({ sims: 2400, deep: 'all' }), A.hard, 48),
-    ...tables('me, shaky rivals', look({ sims: 2400, deep: 'me', oppW: jit(0.5) }), A.hard, 48),
+    ...tables('as Hard, more games (flat)', look({ deep: 'flat' }), A.hard, 36),
+    ...tables('its own next moves (me)', look({ deep: 'me' }), A.hard, 36),
+    ...tables('rivals choose too (all)', look({ deep: 'all' }), A.hard, 36),
+    ...tables('me, shaky rivals', look({ deep: 'me', oppW: jit(0.5) }), A.hard, 36),
   ] },
 };
 const step = () => process.env.RUN_STEP || JSON.parse(fs.readFileSync(path.join(__dirname, '../../.github/look-run.json'), 'utf8')).step;

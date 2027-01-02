@@ -12,7 +12,9 @@
 const Brain = require('../../js/brain.js'), Bots = require('../../js/bots.js');
 const K = Brain.core, { P0, PS, PT, NRES, BANK, TURN, OVER, NP, TAKE, RESERVE } = K;
 
-const DEF = { sims: 2000, deep: 'me', c: 0.5, wide: 1.5, grow: 0.4, takes: 8, resMine: 3, resDeny: 2, resDeck: 1, margin: 0.1,
+// what fits in 2 s at a quarter of the processor for nine decisions in ten (run 53321072993); Hard has 600 / 400 / 300
+const FIT = { 2: 3600, 3: 2800, 4: 2000 };
+const DEF = { sims: FIT, deep: 'me', c: 0.5, wide: 1.5, grow: 0.4, takes: 8, resMine: 3, resDeny: 2, resDeck: 1, margin: 0.1,
   innerTakes: 4, innerRes: 2, W: Brain.W0, oppW: null, maxMs: 0 };
 
 // moves worth a look deeper in the tree, best first by the planner. Cheap: one plan, no look at what rivals want.
@@ -102,7 +104,7 @@ function make(opts) {
     let alive = cands.map((c, i) => i), out = false, sims = 0;
     const rounds = Math.max(1, Math.ceil(Math.log2(N)));
     for (let r = 0; r < rounds && alive.length > 1 && !out; r++) {
-      const per = Math.max(1, Math.floor(o.sims / (rounds * alive.length)));
+      const per = Math.max(1, Math.floor((o.sims[n] || o.sims) / (rounds * alive.length)));
       for (let q = 0; q < per && !out; q++) {
         for (const ci of alive) {
           const j = cnt[ci];

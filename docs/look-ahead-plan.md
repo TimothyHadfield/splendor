@@ -11,8 +11,8 @@ Branch `look-ahead`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/splen
 | Step | State |
 |---|---|
 | Plan, search, match hall, honesty tests | written |
-| Speed | running on GitHub |
-| dev (which form, not counted) | not started |
+| Tests and speed (run 53321072993, 0.15 job-hours) | done: all 10 tests pass. 2,000 / 2,800 / 3,600 made-up games a decision fit with 4 / 3 / 2 players (Cities), 6 to 7 times what Hard uses; about the same time in all four forms |
+| dev (which form, not counted) | playing, branch `look-run/dev` |
 | screen (counted) | not started |
 
 Start a GitHub step: put its name in `.github/look-run.json`, commit, `git push origin look-ahead:refs/heads/look-run/<name>`. Sizes and seeds: `tools/look/job.js`. Limit: 6 jobs at once, **6 job-hours in total**.
@@ -41,7 +41,7 @@ The same halving at the first move and the same made-up deal for every move comp
 ## Steps and bars, fixed BEFORE any counted game
 **Budget:** as many made-up games as fit in 2 s in a page held to a quarter of the processor, for nine decisions in ten (the page would have a clock for the rest).
 
-**dev** (not counted, seeds 700000+, about 1.5 job-hours): the four forms, each at 4 players, 3 players and 2 players with Cities, 48 deals a table. Taken: the form with the best average of wins divided by the fair share, over the three tables, time counted. If no form is above the fair share by a fifth at any table: stop and report, no screen.
+**dev** (not counted, seeds 700000+, about 1.5 job-hours): the four forms, each at 4 players, 3 players and 2 players with Cities, 36 deals a table. Taken: the form with the best average of wins divided by the fair share, over the three tables, time counted. If no form is above the fair share by a fifth at any table: stop and report, no screen.
 
 **screen** (counted, read once, seeds 800000+). One of it; its seat goes round; the interval is over deals.
 
