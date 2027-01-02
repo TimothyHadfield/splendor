@@ -13,6 +13,7 @@
   'use strict';
   const { CARDS, NOBLES } = Cards;
   const TRIES = 128;                                // the measured number of tries a step (docs/puffer-plan.md)
+  const MEASURED = { score: 81.3, games: 800 };     // against Hard (the same file)
   const STEP_MS = 20000;                            // no answer after this long = broken
   const WORKER = 'js/expert-worker.js?v=1';
   const BYTES = 354, SIZE = [40, 30, 20], TRIPLES = [], PAIRS = [];
@@ -152,5 +153,5 @@
       d.files = null;
     });
   }
-  return { TRIES, fits, numbers, toBytes, decide, create, load, choose: (...a) => page.choose(...a), ready: () => !!page && page.ready };
+  return { TRIES, MEASURED, fits, numbers, toBytes, decide, create, load, choose: (...a) => page.choose(...a), ready: () => !!page && page.ready };
 });

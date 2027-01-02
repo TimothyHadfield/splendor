@@ -5,13 +5,13 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const { CARDS, NOBLES, CITIES } = SpCards;
-  const E = SpEngine, B = SpBots, Art = SpArt;
+  const E = SpEngine, B = SpBots, Art = SpArt, EX = window.SpExpert;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sum = a => a.reduce((s, x) => s + x, 0);
   const COLW = ['white', 'blue', 'green', 'red', 'black', 'gold'];
   const SEAT_COL = ['#6ea8fe', '#f0b354', '#c58cf0', '#6ee7a8'];
-  const LV_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-  const LEVEL_NOTE = { easy: 'Grabs gems', medium: 'Chases points', hard: 'Plans ahead' };
+  const LV_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
+  const LEVEL_NOTE = { easy: 'Grabs gems', medium: 'Chases points', hard: 'Plans ahead', expert: 'Neural net' };
   // how long a computer "thinks" before its move (Settings: Computer speed); Normal is the old fixed 750 ms
   const BOT_SPEED = { slow: 1300, normal: 750, fast: 300 };
   const botMs = () => BOT_SPEED[store.settings.botSpeed] || 750;
@@ -217,7 +217,7 @@
     let r;
     try {
       const room = await loadOnline();
-      if (k === 'create') r = await room.createRoom({ name, seats: onlineSeatsFromSettings(), options: { level: store.settings.level, cities: store.settings.cities, module: store.settings.cities ? null : (modOn() || null) } });
+      if (k === 'create') r = await room.createRoom({ name, seats: onlineSeatsFromSettings(), options: { level: setupLevel() === 'expert' ? 'hard' : setupLevel(), cities: store.settings.cities, module: store.settings.cities ? null : (modOn() || null) } });
       else { net.joining = true; r = await room.joinRoom(code, name); }
     } catch (e) { r = { ok: false, message: 'Online play couldn’t load. Check your internet.' }; }
     net.connecting = net.joining = false;
@@ -416,16 +416,27 @@
     vPlay.innerHTML = '<div class="setup"><div class="row"><button class="btn small ghost" data-on="back">Back</button><span class="grow"></span><span class="label">Play online</span></div>' + body + '</div>';
   }
 
+  /* The Expert (js/expert.js) knows one game: two players, base game, to 15 points. In any other setup its button is not
+     there and Hard is picked instead; it comes back with the setup it can play. */
+  function expertFits() {
+    const s = store.settings;
+    return s.seats.filter(k => k !== 'off').join() === 'computer' && EX.fits({ players: 2, cities: s.cities, module: modOn(), target: s.target });
+  }
+  const setupLevel = () => (store.settings.level === 'expert' && !expertFits() ? 'hard' : store.settings.level);
+
+  const levelBtns = () => ['easy', 'medium', 'hard'].concat(expertFits() ? ['expert'] : []).map(l => '<button aria-pressed="' + (setupLevel() === l) + '" data-v="' + l + '">' + LV_NAME[l] + '<small>' + LEVEL_NOTE[l] + '</small></button>').join('');
+
   function strengthNote() {
     const S = window.SpStrength;
     if (!S) return 'Easy grabs random gems and buys what it can. Medium chases points per turn. Hard also values bonuses, chases nobles, reserves and blocks.';
     const d = S.duels;
     return 'Measured over ' + S.games + ' two-player games per pair: Hard beats Easy ' + d['hard:easy'] + '%, Hard beats Medium ' + d['hard:medium'] +
-      '%, Medium beats Easy ' + d['medium:easy'] + '%' + (S.cities ? ' (Cities variant: ' + S.cities['hard:easy'] + '%, ' + S.cities['hard:medium'] + '%, ' + S.cities['medium:easy'] + '%)' : '') + '. Easy grabs random gems; Medium chases points per turn; Hard also values bonuses, nobles, reserving and blocking.';
+      '%, Medium beats Easy ' + d['medium:easy'] + '%' + (S.cities ? ' (Cities variant: ' + S.cities['hard:easy'] + '%, ' + S.cities['hard:medium'] + '%, ' + S.cities['medium:easy'] + '%)' : '') + '. Easy grabs random gems; Medium chases points per turn; Hard also values bonuses, nobles, reserving and blocking.' +
+      ' Expert won ' + EX.MEASURED.score + '% of ' + EX.MEASURED.games + ' games against Hard; it plays one person, base game to 15 points.';
   }
 
   function renderSetup() {
-    const s = store.settings;
+    const s = store.settings, lv = setupLevel();
     const seatRows = s.seats.map((k, i) => {
       const opts = i === 0 ? ['computer', 'human'] : ['off', 'computer', 'human'];
       return '<div class="seatrow"><span class="dot" style="background:' + SEAT_COL[i + 1] + '"></span><span class="grow">Seat ' + (i + 2) + '</span>' +
@@ -442,14 +453,14 @@
       '<span class="label">Players · seat 1 is you</span>' +
       '<div class="seats">' + seatRows + '</div>' +
       '<div class="row"><span class="label grow">Computer</span>' + qBtn(strengthNote()) + '</div>' +
-      '<div class="seg" data-set="level">' + ['easy', 'medium', 'hard'].map(l => '<button aria-pressed="' + (s.level === l) + '" data-v="' + l + '">' + LV_NAME[l] + '<small>' + LEVEL_NOTE[l] + '</small></button>').join('') + '</div>' +
+      '<div class="seg" data-set="level">' + levelBtns() + '</div>' +
       '<div class="setrow" style="min-height:40px"><div class="grow row" style="gap:6px"><b>Cities variant</b>' + qBtn('From the Cities of Splendor expansion: no nobles; 3 city tiles instead. Taking a city (enough points plus the bonuses shown) ends the game after the round, and only city holders can win.') + '</div><label class="switch"><input type="checkbox" data-setup-sw="cities"' + (s.cities ? ' checked' : '') + '><span></span></label></div>' +
       (P && s.seats.indexOf('human') < 0 ? P.challengeHTML() : '') +
       '<button class="btn primary" data-start id="deal" style="width:100%">Deal</button>' +
       '<div class="morerow"><button class="btn" data-on="open" id="open-online">Play online</button>' +
       (P ? '<button class="btn" data-daily id="daily-btn">' + (dailyDone() ? 'Daily ✓' : 'Daily') + '</button>' : '') +
       (window.SpChallenges ? '<button class="btn" data-chal id="chal-btn">Challenges</button>' : '') + '</div>' +
-      (s.target !== 15 || (s.styles === 'mixed' && s.level === 'hard') || (modOn() && !s.cities) ? '<p class="muted small" style="margin:0">' + (modOn() && !s.cities ? MOD_NAME[modOn()] + ' module on. ' : '') + (s.target !== 15 ? 'First to ' + s.target + ' points. ' : '') + (s.styles === 'mixed' && s.level === 'hard' ? 'Hard computers play in mixed styles. ' : '') + '(Settings)</p>' : '') +
+      (s.target !== 15 || (s.styles === 'mixed' && lv === 'hard') || (modOn() && !s.cities) ? '<p class="muted small" style="margin:0">' + (modOn() && !s.cities ? MOD_NAME[modOn()] + ' module on. ' : '') + (s.target !== 15 ? 'First to ' + s.target + ' points. ' : '') + (s.styles === 'mixed' && lv === 'hard' ? 'Hard computers play in mixed styles. ' : '') + '(Settings)</p>' : '') +
       '</div>' +
       (store.last ? '<button class="btn ghost" data-go="study">Study your last game</button>' : '') +
       '</div>';
@@ -461,7 +472,7 @@
     if (window.COACH && COACH.closeOffer) COACH.closeOffer(); // the "New to Splendor?" offer never sits over a game
     const s = store.settings;
     const kinds = opt.kinds || ['human'].concat(s.seats.filter(k => k !== 'off'));
-    const level = opt.level || s.level;
+    const level = opt.level || setupLevel();
     // each computer seat's level (challenges can mix levels); style = Hard's personality, shown in its name
     const levels = kinds.map((k, i) => (k === 'computer' ? (opt.levels && opt.levels[i]) || level : null));
     let styles = kinds.map(() => null);
@@ -488,12 +499,54 @@
       undo: [], fresh: true, helped: false, hinted: false, recorded: false, myTurns: 0, reserves: 0,
       daily: opt.daily || null, tutorial: !!opt.tutorial, challenge: opt.challenge || null };
     ui.study = store.game.study;
+    if (level === 'expert') store.game.slots = state.nobles.slice(); // the nobles as they lay at the start
     table = new LocalTable(store.game);
     resetSel(); ui.prev = null; ui.shownSeat = 0; ui.dealAll = true; ui.lastRecord = null;
     save();
     FX.play('shuffle');
     renderPlay();
   }
+  /* The Expert is fetched when it is picked. If it can't be loaded or breaks, the game waits and says so: no other level
+     ever plays under its name. */
+  let exWait = 0;                                   // the newest wait for it
+  function dealWhenLoaded(opt) {
+    if (((opt && opt.level) || setupLevel()) !== 'expert' || EX.ready()) { startGame(opt); return; }
+    const my = ++exWait;
+    exSheet('Loading Expert', 'About 5 MB, the first time.', '<button class="btn" data-ex="other">Choose another level</button>');
+    const here = () => my === exWait && exOpen();
+    EX.load().then(() => { if (here()) { exClose(); startGame(opt); } }, () => { if (here()) expertFailed(() => dealWhenLoaded(opt)); });
+  }
+  let exGo = null;
+  const exOpen = () => { const s = $('#sheet'); return !!(s && s.dataset.ex); };
+  function exSheet(title, text, btns) {
+    sheet(title, '<p class="muted">' + text + '</p><div class="row end-btns">' + btns + '</div>');
+    const el = $('#sheet'); el.dataset.ex = '1';
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-ex]:not(#sheet)');
+      if (!b) return;
+      exWait++; exClose();
+      if (b.dataset.ex === 'again') { const go = exGo; if (go) go(); } else if (table && !table.online) newGameAsk();
+    });
+  }
+  function exClose() { if (exOpen()) { closeSheet(); dropOverlay(); } }
+  function expertFailed(again) {
+    exGo = again;
+    exSheet('Expert could not load', 'Check your connection and try again, or play another level.',
+      '<button class="btn" data-ex="other">Choose another level</button><button class="btn primary" data-ex="again">Try again</button>');
+  }
+  const exStuck = () => !!(ui.exBroken && table && !table.online && table.g.state === ui.exBroken);
+  function exAgain() { expertFailed(() => { ui.exBroken = null; renderPlay(); }); }
+  function expertPlay(g) {
+    const st = g.state, here = () => table && !table.online && table.g === g && g.state === st;
+    if (ui.thinking === st) return;
+    ui.thinking = st;
+    const slow = setTimeout(() => { if (here() && !EX.ready()) toast('Loading Expert…'); }, 1500);
+    EX.choose(E.view(st, st.turn), g.slots || st.nobles).then(a => {
+      if (here()) { g.state = E.apply(st, st.turn, a); afterLocalMove(); }
+    }).catch(() => { if (here()) { ui.exBroken = st; renderPlay(); exAgain(); } })
+      .then(() => { clearTimeout(slow); if (ui.thinking === st) ui.thinking = null; });
+  }
+
   // one person against computers on this device (Undo, My stats, challenges and the Daily only apply then)
   const soloVsComputers = g => !!(g && g.kinds && g.kinds.filter(k => k === 'human').length === 1);
 
@@ -725,6 +778,7 @@
       const st = g.state;
       if (st.over || g.kinds[st.turn] !== 'computer') return;
       const seat = st.turn;
+      if (((g.levels && g.levels[seat]) || g.level) === 'expert') { if (ui.exBroken !== st) expertPlay(g); return; }
       try { g.state = E.apply(st, seat, B.decide(E.view(st, seat), seat, (g.levels && g.levels[seat]) || g.level || 'hard', Math.random, g.styles && g.styles[seat])); }
       catch (e) { g.state = E.apply(st, seat, E.legal(st, seat)[0]); }
       afterLocalMove();
@@ -982,6 +1036,7 @@
       let txt;
       if (table.online && table.snap.hostAway) txt = 'The host’s connection dropped. Another player takes over in about a minute.';
       else if (net.busy) txt = 'Sending…';
+      else if (exStuck()) txt = 'Expert could not load. Tap to try again.';
       else txt = esc(who) + (kindOf(v.turn) === 'computer' ? ' is thinking…' : '’s turn');
       const last = v.log.length ? v.log[v.log.length - 1] : null;
       return '<div class="say"><b>' + txt + '</b>' + (last ? '<br>' + esc(last.text) : '') + '</div>';
@@ -1215,12 +1270,12 @@
     const go = t.closest('[data-go]');
     if (go) { showTab(go.dataset.go, true); return; }
     const ssw = t.closest('[data-setup-sw]');
-    if (ssw) { store.settings[ssw.dataset.setupSw] = ssw.checked; save(); return; }
+    if (ssw) { store.settings[ssw.dataset.setupSw] = ssw.checked; save(); vPlay.querySelector('[data-set="level"]').innerHTML = levelBtns(); return; }
     const sk = t.closest('[data-seat-kind] button');
     if (sk) { store.settings.seats[Number(sk.parentElement.dataset.seatKind)] = sk.dataset.v; save(); renderPlay(); return; }
     const segb = t.closest('[data-set] button');
-    if (segb) { store.settings[segb.parentElement.dataset.set] = segb.dataset.v; save(); renderPlay(); return; }
-    if (t.closest('[data-start]')) { startGame(); return; }
+    if (segb) { store.settings[segb.parentElement.dataset.set] = segb.dataset.v; save(); renderPlay(); if (setupLevel() === 'expert') EX.load().catch(() => {}); return; }
+    if (t.closest('[data-start]')) { dealWhenLoaded(); return; }
     if (t.closest('[data-daily]')) { startDaily(); return; }
     if (t.closest('[data-chal]')) { openChallenges(); return; }
     if (t.closest('[data-rules]')) { openRules(); return; }
@@ -1242,6 +1297,7 @@
     if (t.closest('[data-new]')) { newGameAsk(); return; }
     if (t.closest('[data-leave]')) { leaveOnline(); return; }
     const my = canAct(v) && v.turn === seat;
+    if (!my && exStuck()) { exAgain(); return; }
     if (!my) {
       { const hit = t.closest('[data-card], [data-tok], [data-deck]'); if (hit) nope(v.over ? 'The game is over' : 'Not your turn yet', hit); }
       return;
@@ -1430,7 +1486,7 @@
       if (e.target.closest('[data-chal-again]')) { const id = g.challenge; closeSheet(); dropOverlay(); endLocalGame(); startChallenge(id); }
       if (e.target.closest('[data-again]')) { // the same table again: same seats, levels, styles and rules, a new deal
         const o = { kinds: g.kinds.slice(), level: g.level, levels: g.levels, styles: g.styles, target: E.targetOf(g.state), cities: g.state.mode === 'cities', module: g.state.mod || null };
-        closeSheet(); dropOverlay(); endLocalGame(); startGame(o);
+        closeSheet(); dropOverlay(); endLocalGame(); dealWhenLoaded(o);
       }
     });
   }
@@ -1592,6 +1648,7 @@
     // a game in progress is saved after every move; reload only between games or away from the table
     return !table || table.g.state.over || ui.tab !== 'play';
   };
+  if (table ? !table.g.state.over && table.g.level === 'expert' : setupLevel() === 'expert') EX.load().catch(() => {});
   const startTab = (location.hash || '').slice(1);
   try { history.replaceState({ tab: 'play' }, '', location.pathname + location.search); } catch (e) { /* file:// */ }
   if (['cards', 'study', 'settings'].indexOf(startTab) >= 0) { showTab('play', false); showTab(startTab, true); } else showTab('play', false);

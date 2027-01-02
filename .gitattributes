@@ -10,3 +10,5 @@ css/coach.css -text
 js/pwa.js -text
 sw.js -text
 tools/pwa-check.mjs -text
+# the Expert's built program: never touch a byte
+js/expert/* -text

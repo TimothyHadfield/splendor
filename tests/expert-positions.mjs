@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { E, start, choose } from './puffer-bridge.mjs';
+import { E, NOBLES, start, choose } from './puffer-bridge.mjs';
 import { X, program, bare } from './expert-program.mjs';
 const require = createRequire(import.meta.url), here = path.dirname(fileURLToPath(import.meta.url)), Bots = require('../js/bots.js');
 const [, , root, dir, looks, out] = process.argv;
@@ -32,17 +32,27 @@ const act = (s, r) => {
   if (s.phase === 'discard') { const g = [0, 0, 0, 0, 0, 0], h = s.players[s.turn].gems.slice(); while (E.tokens({ gems: h }) > 10) { const c = Math.floor(r() * 6); if (h[c]) { h[c]--; g[c]++; } } return { t: 'discard', g }; }
   const l = E.legal(s, s.turn); return l[Math.floor(r() * l.length)];
 };
-let same = 0, slow = [0, 0], i = 0;
+let made = 0, same = 0, slow = [0, 0], i = 0;
+async function note(v, slots, seed) {
+  const t0 = performance.now(), a = await choose(px, v, slots, 128, seed), t1 = performance.now();
+  const b = await ours.choose(v, slots, { tries: 128, seed: [Math.floor(seed / 2 ** 32), seed % 2 ** 32] }); slow[0] += t1 - t0; slow[1] += performance.now() - t1;
+  const w = Object.assign({}, v); delete w.log; delete w.last; delete w.result;
+  rows.push({ v: w, slots, seed, a });
+  if (JSON.stringify(a) === JSON.stringify(b)) same++; else console.log('differs', JSON.stringify(a), JSON.stringify(b), 'turn', v.turns, v.phase);
+  return a;
+}
 for (let g = 0; g < 9; g++) {
   const r = rng(7300 + g); let s = E.setup(2, {}, r, null); const slots = s.nobles.slice();
   while (!s.over && s.turns < 190) {
     const v = E.view(s, s.turn), special = s.phase !== 'main' || v.players[1 - v.turn].reserved.some(x => x.blind) || v.players[v.turn].gems[5] > 1;
     let a = null;
-    if (i++ % (special ? 3 : 4) === 0 && rows.length < 180) {
-      const seed = 1000003 * (i + 1) + (g << 20), t0 = performance.now(); a = await choose(px, v, slots, 128, seed); const t1 = performance.now();
-      const b = await ours.choose(v, slots, { tries: 128, seed: [Math.floor(seed / 2 ** 32), seed % 2 ** 32] }); slow[0] += t1 - t0; slow[1] += performance.now() - t1;
-      const w = Object.assign({}, v); delete w.log; delete w.last; delete w.result;
-      rows.push({ v: w, slots, seed, a, same: JSON.stringify(a) === JSON.stringify(b) }); if (rows.at(-1).same) same++; else console.log('differs', JSON.stringify(a), JSON.stringify(b), 'turn', s.turns, s.phase);
+    if (i++ % (special ? 3 : 4) === 0 && rows.length < 190) {
+      a = await note(v, slots, 1000003 * (i + 1) + (g << 20));
+      if (s.phase === 'main' && s.turns > 20 && s.nobles.length > 1 && made++ % 6 === 0) { // choosing between two nobles is rare: a made position
+        const q = JSON.parse(JSON.stringify(v)), two = q.nobles.slice(0, 2), p = q.players[q.turn];
+        p.bonus = p.bonus.map((n, c) => Math.max(n, ...two.map(t => NOBLES[t].req[c]))); q.phase = 'noble'; q.nobleChoice = two;
+        await note(q, slots, 77 + i);
+      }
     }
     if (g % 3 === 0) a = act(s, r); else if (g % 3 === 1 || !a) a = s.phase === 'main' && r() < 0.15 ? act(s, r) : Bots.decide(v, s.turn, 'medium', r);
     s = E.apply(s, s.turn, a);

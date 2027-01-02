@@ -11,8 +11,9 @@
   // difference = 400·log10(p / (1 − p)), rounded to 10, Easy anchored at 1200. Ladder of 2026-10-27:
   // Medium beats Easy 78.8% (+230). 2026-12-01 (Hard looks ahead, 100 games a pair): Hard beats Medium 98% (+680)
   // and Easy 99% (+800): Hard = mean of 2110 and 2000.
-  const LEVELS = [{ id: 'easy', name: 'Easy', rating: 1200 }, { id: 'medium', name: 'Medium', rating: 1430 }, { id: 'hard', name: 'Hard', rating: 2050 }];
-  const RANK = { easy: 0, medium: 1, hard: 2 };
+  // 2027-01-02: Expert beats Hard 81.3% of 800 games (+255), docs/puffer-plan.md.
+  const LEVELS = [{ id: 'easy', name: 'Easy', rating: 1200 }, { id: 'medium', name: 'Medium', rating: 1430 }, { id: 'hard', name: 'Hard', rating: 2050 }, { id: 'expert', name: 'Expert', rating: 2300 }];
+  const RANK = { easy: 0, medium: 1, hard: 2, expert: 3 };
 
   const won = c => !!(c.last && c.last.won);
   const ex = c => (c.last && c.last.extra) || {};

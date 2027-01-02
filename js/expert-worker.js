@@ -1,8 +1,8 @@
 /* Runs the Expert's program (js/expert/, see NOTICE) away from the page. js/expert.js sends {id, load} once, then
    {id, b, n, s}: the table as bytes, the tries and the random start; the answer is {id, a}: the number of its step.
    The addresses are put together here so that sw.js does not find them: the net is 4.6 MB and must not be fetched for
-   people who never pick this level. FILES = the first letters of the net's checksum; change it with the files. */
-const FILES = '0';
+   people who never pick this level. FILES = the first letters of both checksums (js/expert/SHA256SUMS); change it with the files. */
+const FILES = '6bdf5af2-0d31bb62';
 const at = name => new URL('./expert/' + name + '?v=' + FILES, self.location.href).href;
 const program = at('player' + '.wasm'), weights = at('net' + '.bin');
 let x = null;
