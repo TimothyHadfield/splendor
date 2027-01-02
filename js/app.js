@@ -527,8 +527,7 @@
       exWait++; exClose();
       if (b.dataset.ex === 'again') { const go = exGo; if (go) go(); return; }
       if (!table || table.online) return;
-      if (PF) PF.cancel('g');                       // not the player's fault: never a loss
-      table.g.recorded = true; endLocalGame();
+      ui.exLost = table.g.state; endLocalGame();
     });
   }
   function exClose() { if (exOpen()) { closeSheet(); dropOverlay(); } }
@@ -538,6 +537,9 @@
       '<button class="btn" data-ex="other">Choose another level</button><button class="btn primary" data-ex="again">Try again</button>');
   }
   const exStuck = () => !!(ui.exBroken && table && !table.online && table.g.state === ui.exBroken);
+  // The game still waits for an answer the Expert could not give (also while it tries again): leaving it, in any way, is
+  // not the player's fault and never a loss.
+  const exLost = () => !!(ui.exLost && table && !table.online && table.g.state === ui.exLost);
   function exAgain() { expertFailed(() => { ui.exBroken = null; renderPlay(); }); }
   function expertPlay(g) {
     const st = g.state, here = () => table && !table.online && table.g === g && g.state === st;
@@ -546,7 +548,7 @@
     const slow = setTimeout(() => { if (here() && !EX.ready()) toast('Loading Expert…'); }, 1500);
     EX.choose(E.view(st, st.turn), g.slots || st.nobles).then(a => {
       if (here()) { g.state = E.apply(st, st.turn, a); afterLocalMove(); }
-    }).catch(() => { if (here()) { ui.exBroken = st; renderPlay(); exAgain(); } })
+    }).catch(() => { if (here()) { ui.exBroken = ui.exLost = st; renderPlay(); exAgain(); } })
       .then(() => { clearTimeout(slow); if (ui.thinking === st) ui.thinking = null; });
   }
 
@@ -1433,22 +1435,23 @@
       if (!b) return;
       closeSheet();
       if (b.dataset.m === 'log') sheet('Game log', '<ul class="log">' + logHTML(v, mySeat()) + '</ul>');
-      if (PF && b.dataset.m !== 'log' && chalOpen(online ? 'online' : 'g')) { PF.confirmQuit(online ? 'online' : 'g').then(yes => { if (yes) (online ? leaveOnline : endLocalGame)(); }); return; }
+      if (PF && b.dataset.m !== 'log' && chalOpen(online ? 'online' : 'g') && !exLost()) { PF.confirmQuit(online ? 'online' : 'g').then(yes => { if (yes) (online ? leaveOnline : endLocalGame)(); }); return; }
       if (b.dataset.m === 'leave') confirmBox(v.over ? 'Leave this room?' : 'Leave this online game? A computer takes your seat.', 'Leave', leaveOnline);
       if (b.dataset.m === 'new') newGameAsk();
       if (b.dataset.m === 'quit') confirmBox('Quit this game?' + (quitLoses() ? ' It counts as a loss in My stats.' : ''), 'Quit', () => { endLocalGame(); });
     });
   }
   function newGameAsk() {
-    if (chalOpen()) PF.confirmQuit().then(yes => { if (yes) endLocalGame(); });
+    if (chalOpen() && !exLost()) PF.confirmQuit().then(yes => { if (yes) endLocalGame(); });
     else if (table && !table.online && !table.g.state.over) confirmBox('Start a new game? This one ends' + (quitLoses() ? ' and counts as a loss in My stats.' : '.'), 'New game', endLocalGame);
     else endLocalGame();
   }
   // a game vs computers that would be recorded in My stats (not the guided game, a challenge or friends on this device)
   const countsInStats = g => !!(SP && g && soloVsComputers(g) && !g.tutorial && !g.challenge);
-  const quitLoses = () => !!(table && !table.online && !table.g.state.over && countsInStats(table.g) && table.g.myTurns > 0);
+  const quitLoses = () => !!(table && !table.online && !exLost() && !table.g.state.over && countsInStats(table.g) && table.g.myTurns > 0);
   function endLocalGame() {
     clearTimeout(ui.botTimer);
+    if (exLost()) { if (PF) PF.cancel('g'); table.g.recorded = true; }
     if (table && !table.online && !table.g.state.over) recordGame(); // leaving after your first move = a loss
     if (tour && table && !table.online && table.g.tutorial) tour.stop();
     store.game = null; table = null; ui.prev = null; save(); renderPlay();

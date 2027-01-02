@@ -55,7 +55,9 @@ Expected cost (reasoned): 4 jobs of 30 to 45 minutes.
 - **Rebuild:** push to `expert-build`, download the artifact `expert`, put `player.wasm`, `net.bin`, `LICENSE-splendor-puffer`
   and `SHA256SUMS` in `js/expert/`, `expert-positions.json` in `tests/`, and change `FILES` in the worker.
 - **Loading:** 20 s without a single byte counts as failed (a slow download that goes on does not). The page says so; "Choose
-  another level" is never a loss, in a challenge game either. Kept for offline play after the first load (`pwa:cache`).
+  another level" is never a loss, in a challenge game either, and neither is leaving from the menu while it is stuck
+  (`exLost()`). Kept for offline play after the first load (`pwa:cache`). Reasoned, not tested: after a site update it may
+  need one more visit with internet before it works offline again.
 - **Checks:** push to `expert-check`. `fit` (4 players at 659 px) and one missing pattern in `mutants` fail on main as well.
 
 ## Result (counted run 53283808376, measured 2027-01-02, seed 4127, 0.9 job-hours)

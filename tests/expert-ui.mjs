@@ -125,6 +125,22 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   const chal = await p.evaluate(() => window.Profile.isChallenge('g')); await p.click('.btn[data-ex=other]'); await p.waitForTimeout(700);
   const now = await p.evaluate(() => ({ losses: window.Profile.stats().losses, open: !!window.Profile.openGame('g'), game: !!window.__sp.state(), asked: !!document.querySelector('.pf-dlg, .confirm-back') }));
   ok(`${name}: in a challenge game "another level" is free: no question, no loss`, chal && now.losses === had && !now.open && !now.game && !now.asked, { chal, had, ...now });
+  // the message put away, or the page loaded again, and then the menu: still not a loss
+  for (const [kind, item] of [['challenge', 'new'], ['normal', 'quit']]) {
+    noProgram = false; await p.evaluate(on => window.Profile.setChallenge(on), kind === 'challenge'); await p.click('#deal'); await p.waitForFunction(() => window.__sp.state());
+    const played = await play(p, 4, 40000), open = await p.evaluate(() => !!window.Profile.openGame('g')), lost = () => p.evaluate(() => window.Profile.stats().losses), was = await lost();
+    await p.evaluate(async () => { for (const k of await caches.keys()) { const x = await caches.open(k); for (const r of await x.keys()) if (/js\/expert\//.test(r.url)) await x.delete(r); } });
+    noProgram = true;
+    for (let again = 0; again < 2; again++) {
+      await p.reload(); await p.waitForFunction(() => window.__sp && window.__sp.state());
+      for (let i = 0; i < 300 && !(await p.$('.btn[data-ex=other]')); i++) { await step(p); await p.waitForTimeout(60); }
+    }
+    await p.click('#sheet [data-close]'); await p.waitForTimeout(300); await p.click('[data-menu]'); await p.waitForTimeout(300); await p.click(`[data-m="${item}"]`); await p.waitForTimeout(500);
+    const asks = await p.evaluate(() => { const b = document.querySelector('.pf-dlg, .confirm-back'); return b ? b.textContent : ''; });
+    await p.click(await p.$('.pf-dlg') ? '.pf-dlg [data-a="1"]' : '.confirm-back [data-c=yes]'); await p.waitForSelector('#deal'); await p.waitForTimeout(300);
+    const end = { played, open, asks, was, lost: await lost(), left: await p.evaluate(() => !!window.Profile.openGame('g')) };
+    ok(`${name}: stuck, reloaded, put away, then the menu (${kind} game, ${item}): no loss`, played && open && !/loss/i.test(asks) && end.lost === was && !end.left, end);
+  }
   ok(`${name}: no sideways scroll, no page errors`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !errs.length, errs);
   await b.close();
 }
