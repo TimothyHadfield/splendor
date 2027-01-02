@@ -1,13 +1,32 @@
 # splendor-puffer as our top 2-player Splendor computer: measure first
 
+## FOR THE SITE VERSION: use 128 tries
+**128 tries for each decision, with a clock that ends the whole turn's search at 1.8 s** and plays the best move so far.
+
+| tries | score against our Hard, 800 games each (95%) | one decision, browser at a quarter of the processor |
+|---|---|---|
+| 64 | 77.3% (74.4 to 80.1) | 0.24 s |
+| **128** | **81.3%** (78.5 to 84.0) | **0.47 s** |
+| 256 | 83.1% (80.5 to 85.8) | 0.94 s |
+
+- **Why not 64:** clearly weaker. On the same 400 deals 256 scored 5.9 points more than 64 (95% 2.5 to 9.2).
+- **Why not 256:** not shown better than 128 (1.8 points, well inside the noise; different deals), at twice the time.
+- **Longest move, reasoned, NOT measured:** most turns are one decision. A turn with 3 gems to give back is four, about 1.9 s
+  slowed; slower looks (the 95% mark is 6.0 ms, not 3.7) or several gold choices would pass 2 s. Hence the clock.
+  The site builder must measure the longest whole turn in the finished page. The clock itself was not in the games.
+- Scores are measured; the times are measured time a look x tries. A real iPhone was not measured.
+- 2 players, base game, 15 points only. Everything else keeps our Hard.
+- This choice rule (longest move under 2 s at a quarter of the processor, fewest tries not clearly weaker) came from the
+  lead after the games were started; the comparison of 64 with 256 was made for it after the result was read.
+
 ## NEXT STEP (2027-01-02)
 **State:** **the counted run (53283808376, commit `342d710`) is finished and read once: search passes**, see "Result". Never
-push to `puffer-run/counted` again. Next question: how strong is it with only as many tries as fit in about 1 second?
+push to `puffer-run/counted` again. The measuring is finished; the site version is another builder's job.
 
 1. The speed run (53286028583) is read, see "What the site would need".
-2. **The second counted run (256 and 64 tries a move) is playing: run 53286321382**, commit `3cf44c9`, all 4 jobs seen in
-   their games step. Never push to `puffer-run/fast` again. When finished: `gh run download 53286321382 -R
-   TimothyHadfield/splendor -n report -D <new empty folder>`, read once, write the result here.
+2. The second counted run (53286321382, commit `3cf44c9`, seed 5219, 1.9 job-hours) is finished and read once. Both pass:
+   256 tries 663 wins, 4 shared, 133 losses = 83.1% (bar range 80.1 to 86.2); 64 tries 616 wins, 4 shared, 180 losses =
+   77.3% (bar range 73.9 to 80.6). Never push to `puffer-run/fast` again.
 3. Nothing goes on the site or to main from this plan. A new level and its name are Tim's.
 
 ## What the site would need (2027-01-02, nothing built)
