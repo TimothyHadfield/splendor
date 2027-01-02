@@ -1,0 +1,45 @@
+name: expert check
+# All of the repo's tests, each group on its own machine. Runs only on pushes to `expert-check`; never touches the site.
+on:
+  push:
+    branches: ['expert-check']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: expert, run: 'EXPERT_RUN=1 node --test tests/expert.test.mjs' }
+          - { name: unit, run: 'for f in engine fair fx modules profile; do echo "== $f"; node tests/$f.test.js || exit 1; done; node tests/online.test.mjs' }
+          - { name: ladder, run: 'SIMS=20 node tests/ladder.test.js' }
+          - { name: mutants, run: 'node tools/mutants.js' }
+          - { name: expert-phone, browser: 1, run: 'ONLY=phone node tests/expert-ui.mjs shots' }
+          - { name: expert-laptop, browser: 1, run: 'ONLY=laptop node tests/expert-ui.mjs shots' }
+          - { name: time, browser: 1, run: 'node tests/expert-time.mjs' }
+          - { name: time-slowed, browser: 1, run: 'sudo systemd-run --scope -q -p CPUQuota=25% --uid=$(id -u) --setenv=HOME=$HOME --setenv=PATH=$PATH node tests/expert-time.mjs' }
+          - { name: fit, browser: 1, run: 'node tests/fit-ui.mjs --shots shots' }
+          - { name: challenge, browser: 1, run: 'git clone -q https://github.com/TimothyHadfield/game-profile ../_profile ; (python3 -m http.server 8123 >/dev/null 2>&1 &) ; sleep 1 ; node tests/challenge-ui.mjs http://127.0.0.1:8123/ shots' }
+          - { name: offline, browser: 1, run: 'node tools/pwa-check.mjs --shots shots' }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: matrix.browser
+        name: Browsers
+        run: |
+          mkdir -p ~/.claude/tools && cd ~/.claude/tools && npm init -y >/dev/null && npm i playwright >/dev/null
+          npx playwright install --with-deps chromium webkit >/dev/null
+      - name: Run
+        run: |
+          set -o pipefail
+          mkdir -p shots
+          (${{ matrix.run }}) 2>&1 | tee report.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'check-${{ matrix.name }}', path: "report.txt\nshots", retention-days: 14 }
