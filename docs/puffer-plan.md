@@ -1,0 +1,70 @@
+# splendor-puffer as our top 2-player Splendor computer: measure first
+
+## NEXT STEP (2027-01-02)
+**State:** bridge, arena and workflow are written. The rehearsal with the small uncounted screen is started by a push to
+`puffer-run/rehearse`: `gh run list -R TimothyHadfield/splendor --branch puffer-run/rehearse`. No counted game played.
+
+1. Read its `report` artifact (`gh run download <id> -R TimothyHadfield/splendor -n report -D <new empty folder>`). Check:
+   BRIDGE OK, every planted mistake caught, `self` exactly 50%.
+2. Apply the stop rule below. If it says go on: write seed and sizes here and in `tests/puffer-run.json`
+   (`{"seed": .., "z": 2.24, "deals": {"net": .., "search": ..}, "tries": {"net": 0, "search": 128}}`, seed not 900),
+   commit, then `git push origin puffer:puffer-run/counted`, once.
+3. Read once, write the result here, report. Nothing goes on the site or to main from this plan.
+
+**Limits:** at most 4 jobs at once, 6 job-hours in total with the rehearsal, 38 unfinished jobs over all our repos.
+
+## Tim's words (2027-01-02)
+"if there's already near-perfect AI's on certain platforms for some of these games, can't we just use them for our cite?"
+
+## What it is
+- <https://github.com/Oswfrans/splendor-puffer>, pinned to commit `1a03a24a8ef6c0658b6d6c8acf843657cae17539` (2026-12-08).
+  Base game, 2 players only. A network of about 1.15 million numbers (4.6 MB file) trained by playing itself, plus a
+  search. Rules and search in C, network in Python (PyTorch).
+- Claimed by its author: with 128 tries a move 88.7% of 128 games against plain tree search with 1024 tries; the net alone
+  78.1%. Only its own bots were opponents.
+
+## Licence (file read 2027-01-02)
+`LICENSE`: MIT, "Copyright (c) 2026 Oswin Frans". The network file is in the same repo, and the README describes it as
+included with it; no other terms seen. Using it means showing the MIT notice.
+
+## Safety
+Its code and network are downloaded and run only on GitHub Actions, with a read-only token, never on the laptop, never in
+this repo. The network file is opened in PyTorch's data-only mode (its own loader does that). PufferLib itself is not
+installed: one C header is taken from the published package (by checksum) and `tests/puffer-shim/` is our small stand-in.
+
+## Rules, ours against theirs (source read)
+| | Ours | splendor-puffer |
+|---|---|---|
+| Cards, nobles, tokens | 90 cards, 10 nobles, 4 of each colour, 5 gold | the bridge matches every card and noble by content |
+| 3 different, or 2 alike from a pile of 4 or more | yes | same |
+| Only 2 colours left | take both | **differs:** may also take just 1. Changed to ours by one line in the workflow |
+| Reserve, face up or from a deck; gold if any; at most 3 | yes | same |
+| More gold than needed in a payment | allowed | same, asked as extra steps |
+| More than 10 tokens | return to exactly 10, any kind | same, one at a time |
+| Nobles | one a turn, your choice if several | same |
+| End | 15 points finishes the round; then points, then fewer cards, then shared | same |
+| Very long games | stops at 600 turns | stops at 200 turns; real games take about 55 to 65 |
+
+## No hidden cards
+- Our engine hands it only `E.view(state, seat)`, the same as our own computers get. The view has no deck order and no
+  identity for a rival's face-down reserve, only its level. The bridge fills those places with the lowest-numbered cards
+  that could be there.
+- Its own search also deals the unseen cards at random for each try (source read).
+- `check` proves it: a second table holds the real hidden cards; the net must get exactly the same input from both, and
+  the search must give the same answer.
+
+## The games (`tests/puffer-arena.mjs`)
+- Our side: Hard as on the site (`js/bots.js`, 600 tries a move). The site also stops Hard after 0.9 s; here it has no
+  clock, so it can only be as strong or stronger.
+- Every deal (cards, nobles, who starts) is played twice with the seats swapped. Ranges are counted over deals.
+- Two matches against Hard: **net** (the network alone, one look a move) and **search** (128 tries, its author's setting).
+- This is not an equal-time match; the time of both sides is reported.
+
+## Bars (written before any game)
+- **Small screen**, in the rehearsal: 40 deals (80 games) for each match, seed 900, never counted. **Stop rule:** if the 95%
+  range of **search** reaches down to 50% or lower, our Hard is holding even: stop and report. Otherwise play the counted
+  run. If only net fails this, the counted run has search alone.
+- **Counted run:** a match passes when the lower end of its range is above 50%. With two matches the range is wider than
+  95% (z = 2.24), so both together hold at 95%; the plain 95% range is reported beside it. Played once, read once.
+- **Sizes and seed:** planned seed 4127 and 400 deals (800 games) for each match, fewer only if the time measured in the
+  rehearsal does not fit the limits. Final numbers are written here before the first counted game.

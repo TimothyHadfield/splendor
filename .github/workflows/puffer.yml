@@ -1,0 +1,102 @@
+name: puffer experiment
+# docs/puffer-plan.md. Runs only on pushes to these two branches; never touches the site.
+#   puffer-run/rehearse  builds splendor-puffer, checks the bridge, plays the small uncounted screen
+#   puffer-run/counted   plays the counted games (sizes and seed in tests/puffer-run.json)
+on:
+  push:
+    branches: ['puffer-run/rehearse', 'puffer-run/counted']
+permissions:
+  contents: read
+env:
+  PUFFER: 1a03a24a8ef6c0658b6d6c8acf843657cae17539
+  PUFFERLIB: https://files.pythonhosted.org/packages/7c/e1/5292f9b69c6263707b40ba04a87e6b9bcc177281d31092f77afd90c412f1/pufferlib-3.0.0.tar.gz
+  PUFFERLIB_SHA: 7df3a3e3f5f894d78d2a1f5374097890aec01473183e748abefe4f3faa10eaa9
+jobs:
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80   # at most 4 jobs: with the rehearsal inside the 6 job-hours of the plan
+    strategy:
+      max-parallel: 4
+      fail-fast: false
+      matrix:
+        part: ${{ github.ref_name == 'puffer-run/counted' && fromJSON('[0,1,2,3]') || fromJSON('[0]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Build at one commit
+        run: |
+          pip install -q torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy==1.26.4 gymnasium==0.29.1
+          git clone -q https://github.com/Oswfrans/splendor-puffer "$RUNNER_TEMP/puffer"
+          cd "$RUNNER_TEMP/puffer" && git checkout -q "$PUFFER"
+          # our rules: with only 2 colours left you take both; theirs also lets you take 1
+          sed -i 's/if (avail_colors <= 2 \&\& avail_colors >= 1) {/if (avail_colors == 1) {/' env/splendor.h
+          git diff --stat; git diff | grep -c '^+    if (avail_colors == 1) {' | grep -qx 1
+          # one C header of PufferLib 3.0.0, and our small stand-in for the rest of it
+          curl -fsSL -o "$RUNNER_TEMP/pl.tar.gz" "$PUFFERLIB"
+          echo "$PUFFERLIB_SHA  $RUNNER_TEMP/pl.tar.gz" | sha256sum -c
+          cp -r "$GITHUB_WORKSPACE/tests/puffer-shim" "$RUNNER_TEMP/shim"
+          mkdir "$RUNNER_TEMP/shim/pufferlib/ocean"
+          tar -xzf "$RUNNER_TEMP/pl.tar.gz" -O pufferlib-3.0.0/pufferlib/ocean/env_binding.h > "$RUNNER_TEMP/shim/pufferlib/ocean/env_binding.h"
+          echo "PYTHONPATH=$RUNNER_TEMP/shim" >> "$GITHUB_ENV"
+          PYTHONPATH="$RUNNER_TEMP/shim" python env/build.py
+      - name: Bridge
+        run: |
+          set -o pipefail
+          node tests/puffer-arena.mjs check "$RUNNER_TEMP/puffer" 2>&1 | tee report.txt
+      - name: Small screen (not counted, seed 900)
+        if: github.ref_name == 'puffer-run/rehearse'
+        run: |
+          set -o pipefail
+          go() { # label folder tries deals
+            pids=""; for s in 0 1 2 3; do node tests/puffer-arena.mjs play $2 $3 $4 900 $s 4 out-$1-$s.json & pids="$pids $!"; done
+            for p in $pids; do wait $p; done
+            node tests/puffer-arena.mjs sum "screen $1" 1.96 out-$1-*.json
+          }
+          { go self self 0 8; go net "$RUNNER_TEMP/puffer" 0 40; go search "$RUNNER_TEMP/puffer" 128 40; } 2>&1 | tee -a report.txt
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref_name == 'puffer-run/rehearse'
+        with: { name: report, path: report.txt, retention-days: 30 }
+      - name: Counted games
+        if: github.ref_name == 'puffer-run/counted'
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          C=tests/puffer-run.json; SEED=$(jq -r .seed $C); mkdir out
+          for ARM in net search; do
+            N=$(jq -r ".deals[\"$ARM\"]" $C); T=$(jq -r ".tries[\"$ARM\"]" $C); pids=""
+            for i in 0 1 2 3; do
+              s=$((4 * PART + i)); node tests/puffer-arena.mjs play "$RUNNER_TEMP/puffer" $T $N $SEED $s 16 out/$ARM-$s.json & pids="$pids $!"
+            done
+            for p in $pids; do wait $p; done
+          done
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'puffer-run/counted'
+        with: { name: 'part-${{ matrix.part }}', path: out, retention-days: 30 }
+
+  # `sum` refuses a match with a missing or doubled deal.
+  count:
+    needs: play
+    if: always() && github.ref_name == 'puffer-run/counted'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'part-*', path: parts }
+      - name: Count
+        run: |
+          set -o pipefail
+          Z=$(jq -r .z tests/puffer-run.json); bad=0
+          for ARM in net search; do node tests/puffer-arena.mjs sum "counted $ARM" $Z parts/part-*/$ARM-*.json 2>&1 | tee -a report.txt || bad=1; done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: report, path: report.txt, retention-days: 30 }
