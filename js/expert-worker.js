@@ -3,7 +3,7 @@
    of its step and the tries it took.
    The addresses are put together here so that sw.js does not find them: the net is 4.6 MB and must not be fetched for
    people who never pick this level. FILES = the first letters of both checksums (js/expert/SHA256SUMS); change it with the files. */
-const FILES = '6bdf5af2-0d31bb62';
+const FILES = '2dbe3357-0d31bb62';
 const at = name => new URL('./expert/' + name + '?v=' + FILES, self.location.href).href;
 const program = at('player' + '.wasm'), weights = at('net' + '.bin');
 let x = null;
