@@ -144,7 +144,8 @@
     function choose(v, slots, o) {
       o = o || {};
       const key = v.turns + '|' + v.turn, n = o.tries || TRIES, all = o.ms || TURN_MS;
-      if (key !== turn) { turn = key; spent = 0; }          // returning gems or picking a noble still belongs to the same turn
+      // returning gems or picking a noble belongs to the turn before it; a main move starts afresh, also after an undo
+      if (key !== turn || v.phase === 'main') { turn = key; spent = 0; }
       const step = b => {
         const t0 = performance.now();
         return ask({ b, n, s: o.seed || dice(), ms: Math.max(0, all - spent) }, STEP_MS).then(a => { spent += performance.now() - t0; count.steps++; if (a.n < n) count.cut++; return a.a; });

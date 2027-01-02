@@ -34,6 +34,7 @@ const EXPERT = [
   ['a slow download counts as stalled', 'if (x) x.arm(); return;', 'return;'],
   ['every step gets a whole new clock', 'spent += performance.now() - t0;', ''],
   ['the clock is never set back', 'turn = key; spent = 0;', 'turn = key;'],
+  ['after an undo the clock has already run', " || v.phase === 'main'", ''],
 ];
 let caught = 0;
 for (const [label, file, from, to] of MUTANTS) {

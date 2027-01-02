@@ -117,6 +117,8 @@ test('one clock for a whole turn: every step gets what the steps before it left'
   assert.equal(ms.length, 3); assert.equal(ms[0], 100); assert.ok(ms[1] <= 65 && ms[1] > 0 && ms[2] < ms[1], ms.join()); assert.deepEqual(x.count, { steps: 3, cut: 1 });
   await x.choose(E.view(s, s.turn), s.nobles, { ms: 100 }); assert.ok(ms[3] < 10, 'still the same turn');
   s.turns++; await x.choose(E.view(s, s.turn), s.nobles, { ms: 100 }); assert.equal(ms[6], 100, 'a new turn');
+  const m = E.setup(2, {}, rng(4), null); await x.choose(E.view(m, m.turn), m.nobles, { ms: 100 }).catch(() => {}); const n = ms.length;
+  await x.choose(E.view(m, m.turn), m.nobles, { ms: 100 }).catch(() => {}); assert.equal(ms[n], 100, 'the same turn again after an undo');
 });
 
 test('the files are the built ones, and the offline list does not find them', () => {
