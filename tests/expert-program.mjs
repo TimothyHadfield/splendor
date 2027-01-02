@@ -5,7 +5,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const X = createRequire(import.meta.url)('../js/expert.js');
+export const X = createRequire(import.meta.url)(process.env.SP_EXPERT || '../js/expert.js');   // SP_EXPERT: a broken copy the tests must catch
 /** A pretend Worker; `sent` collects every message it gets. */
 export function worker(dir = path.join(here, '../js/expert'), sent = []) {
   const w = { terminate() {} }, self = { location: { href: 'http://x/js/expert-worker.js' }, postMessage: d => setTimeout(() => w.onmessage && w.onmessage({ data: d }), 0) };

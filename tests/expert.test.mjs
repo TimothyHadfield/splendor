@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { toAction } from './puffer-bridge.mjs';   // the measured player's own numbering
 import { X, program } from './expert-program.mjs';
 const require = createRequire(import.meta.url), at = f => new URL('../' + f, import.meta.url), read = f => readFileSync(at(f));
 const E = require('../js/engine.js'), { CARDS, NOBLES } = require('../js/cards.js'), Bots = require('../js/bots.js');
@@ -71,7 +72,7 @@ test('every number it can answer becomes the right action, legal here; anything 
       let first = true, act = null;
       try { act = await X.decide(v, slots, ids, async () => { if (first) { first = false; return a; } return 75; }); } catch (e) { assert.match(e.message, /unexpected|undefined|null/); continue; }
       const legal = E.legal(s, s.turn).some(l => JSON.stringify(Object.assign({}, l, { pay: 0 })) === JSON.stringify(Object.assign({}, act, { pay: 0 })));
-      if (legal) { E.apply(s, s.turn, act); n++; }
+      if (legal) { E.apply(s, s.turn, act); assert.equal(toAction(v, act), a); n++; }
     }
   }
   assert.ok(n > 1000, String(n));
