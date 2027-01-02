@@ -43,8 +43,8 @@ for (const [label, file, from, to] of MUTANTS) {
   const f = path.join(dir, file), src = fs.readFileSync(f, 'utf8');
   if (!src.includes(from)) { console.log('  MISSING  ' + label + ' (pattern not found)'); process.exitCode = 1; continue; }
   fs.writeFileSync(f, src.replace(from, to));
-  const a = spawnSync(process.execPath, [path.join(dir, 'tests/engine.test.js')], { encoding: 'utf8' });
-  const b = a.status === 0 ? spawnSync(process.execPath, [path.join(dir, 'tests/online.test.mjs')], { encoding: 'utf8' }) : { status: 1 };
+  const a = spawnSync(process.execPath, [path.join(dir, 'tests/engine.test.js')], { encoding: 'utf8', timeout: 300000 });
+  const b = a.status === 0 ? spawnSync(process.execPath, [path.join(dir, 'tests/online.test.mjs')], { encoding: 'utf8', timeout: 300000 }) : { status: 1 };
   const failed = a.status !== 0 || b.status !== 0;
   const which = (a.stdout + (a.stderr || '')).match(/AssertionError[^\n]*|Error: [^\n]*/);
   console.log((failed ? '  CAUGHT   ' : '  MISSED   ') + label + (which ? '  <- ' + which[0].slice(0, 90) : ''));
@@ -57,7 +57,7 @@ const xsrc = fs.readFileSync(path.join(root, 'js/expert.js'), 'utf8').replace(/\
 for (const [label, from, to] of EXPERT) {
   if (from && xsrc.split(from).length !== 2) { console.log('  MISSING  Expert: ' + label + ' (pattern not found once)'); process.exitCode = 1; continue; }
   fs.writeFileSync(copy, from ? xsrc.replace(from, () => to) : xsrc);
-  const r = spawnSync(process.execPath, ['--test', path.join(root, 'tests/expert.test.mjs')], { encoding: 'utf8', env: { ...process.env, SP_EXPERT: copy } });
+  const r = spawnSync(process.execPath, ['--test', '--test-timeout=60000', path.join(root, 'tests/expert.test.mjs')], { encoding: 'utf8', timeout: 150000, env: { ...process.env, SP_EXPERT: copy } });
   if (!from) { if (r.status) { console.log('the Expert tests fail with nothing broken'); process.exit(1); } continue; }
   console.log((r.status ? '  CAUGHT   ' : '  MISSED   ') + 'Expert: ' + label);
   if (r.status) caught++; else process.exitCode = 1;

@@ -37,6 +37,27 @@ games) for each number of tries, the same deals for both. A match passes when th
 matches) is above 50%. Played once, read once. The two and the 128-try run are not compared as a contest of their own.
 Expected cost (reasoned): 4 jobs of 30 to 45 minutes.
 
+## On the site (branch `expert-level`, 2027-01-02)
+- **Level "Expert"**, above Hard: one person against one computer, base game, 15 points. In every other setup the level isn't
+  in the row (and the choice falls back to Hard, by that name). Never online.
+- **128 tries a decision** (81.3% against our Hard; 64 clearly weaker, 256 not shown better), and **one clock of 1.8 s for the
+  whole turn**: buying with gold, gems to give back and a noble share it. When it runs out, the best move so far is played.
+  Measured on GitHub (run 53292363787, 12 whole games against Medium at each speed, both engines together):
+  normal speed: 306 turns, longest 260 ms; held to a quarter of a processor: 312 turns, mean 0.3 s, longest 1.5 s. The clock cut
+  none of the 701 decisions short. A turn took 3 decisions at most. Not measured: a real iPhone.
+- **Files:** `js/expert/player.wasm` (56 KB) = their `splendor.h` (rules and search) plus our own small runner for the network
+  (`tools/expert-player.c`); `net.bin` (4.6 MB) = the network's numbers. No library. `js/expert.js` = the page's side,
+  `js/expert-worker.js` = the worker, `NOTICE` = the licences.
+- **Same player (measured on GitHub):** the runner picks the measured network's best move in 380 of 380 looks (largest
+  difference 4e-6), and the program plays the measured player's action on 178 of 178 positions with the same random start.
+- **It gets** the table as the seat sees it, as bytes. Hidden cards are not in it: the deck order and a card reserved face down
+  are sent as "one of the cards nobody has seen". A test swaps them and compares the bytes.
+- **Rebuild:** push to `expert-build`, download the artifact `expert`, put `player.wasm`, `net.bin`, `LICENSE-splendor-puffer`
+  and `SHA256SUMS` in `js/expert/`, `expert-positions.json` in `tests/`, and change `FILES` in the worker.
+- **Loading:** 20 s without a single byte counts as failed (a slow download that goes on does not). The page says so; "Choose
+  another level" is never a loss, in a challenge game either. Kept for offline play after the first load (`pwa:cache`).
+- **Checks:** push to `expert-check`. `fit` (4 players at 659 px) and one missing pattern in `mutants` fail on main as well.
+
 ## Result (counted run 53283808376, measured 2027-01-02, seed 4127, 0.9 job-hours)
 splendor-puffer with 128 tries a move against our Hard, 800 games (400 deals): **648 wins, 4 shared, 148 losses = 81.3%**
 (95% 78.5 to 84.0; bar range 78.1 to 84.4): **PASS**. Points 15.5 against 11.5. Time an action 422 ms (longest 1692) in
