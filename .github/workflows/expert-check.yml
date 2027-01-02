@@ -8,20 +8,23 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: expert, run: 'EXPERT_RUN=1 node --test tests/expert.test.mjs' }
           - { name: unit, run: 'for f in engine fair fx modules profile; do echo "== $f"; node tests/$f.test.js || exit 1; done; node tests/online.test.mjs' }
-          - { name: ladder, run: 'SIMS=20 node tests/ladder.test.js' }
+          - { name: ladder, run: 'node tests/ladder.test.js' }
           - { name: mutants, run: 'node tools/mutants.js' }
           - { name: expert-phone, browser: 1, run: 'ONLY=phone node tests/expert-ui.mjs shots' }
           - { name: expert-laptop, browser: 1, run: 'ONLY=laptop node tests/expert-ui.mjs shots' }
           - { name: time, browser: 1, run: 'node tests/expert-time.mjs' }
           - { name: time-slowed, browser: 1, run: 'sudo systemd-run --scope -q -p CPUQuota=25% --uid=$(id -u) --setenv=HOME=$HOME --setenv=PATH=$PATH node tests/expert-time.mjs' }
           - { name: fit, browser: 1, run: 'node tests/fit-ui.mjs --shots shots' }
+          # the same tests on the site without the Expert's change: is a failure ours?
+          - { name: mutants-before, run: 'git clone -q --branch main https://github.com/TimothyHadfield/splendor ../before && node ../before/tools/mutants.js' }
+          - { name: fit-before, browser: 1, run: 'git clone -q --branch main https://github.com/TimothyHadfield/splendor ../before && node ../before/tests/fit-ui.mjs' }
           - { name: challenge, browser: 1, run: 'git clone -q https://github.com/TimothyHadfield/game-profile ../_profile ; (python3 -m http.server 8123 >/dev/null 2>&1 &) ; sleep 1 ; node tests/challenge-ui.mjs http://127.0.0.1:8123/ shots' }
           - { name: offline, browser: 1, run: 'node tools/pwa-check.mjs --shots shots' }
     name: ${{ matrix.name }}

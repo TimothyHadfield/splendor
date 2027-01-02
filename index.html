@@ -64,6 +64,7 @@
   .btn.small { min-height: 34px; padding: 0 11px; font-size: 13.5px; border-radius: 8px; }
   .seg { display: flex; gap: 6px; }
   .seg button { flex: 1; min-height: 42px; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; font-weight: 650; font-size: 14px; padding: 4px 6px; }
+  .seg[data-set="level"] button { padding: 4px 1px; } /* four levels: their notes stay on one line on a phone */
   .seg button[aria-pressed="true"] { background: rgba(110,168,254,.14); border-color: var(--accent); color: var(--accent); }
   .seg button small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); }
   .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
