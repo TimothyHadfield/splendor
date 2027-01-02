@@ -1,13 +1,18 @@
 # splendor-puffer as our top 2-player Splendor computer: measure first
 
 ## NEXT STEP (2027-01-02)
-**State:** the rehearsal (run 53282648461) is read, the stop rule said go on with search alone. **The counted run is
-playing: run 53283808376**, commit `342d710`, all 4 jobs seen in their games step. Never push to `puffer-run/counted`
-again: that would start a second one. Not read yet.
+**State:** **the counted run (53283808376, commit `342d710`) is finished and read once: search passes**, see "Result". Never
+push to `puffer-run/counted` again. Next question: how strong is it with only as many tries as fit in about 1 second?
 
-1. When it is finished, read its `report` artifact (`gh run download 53283808376 -R TimothyHadfield/splendor -n report -D
-   <new empty folder>`), once. Write the result here, commit, push, report.
-2. Nothing goes on the site or to main from this plan. A new level and its name are Tim's.
+1. Speed run: a push to `puffer-run/speed` times the network in real pages, also with the processor slowed 4 times. No
+   games. Read its `report`.
+2. From that, set the numbers of tries in `tests/puffer-fast.json`, commit, push once to `puffer-run/fast`, read once.
+3. Nothing goes on the site or to main from this plan. A new level and its name are Tim's.
+
+## Result (counted run 53283808376, measured 2027-01-02, seed 4127, 0.9 job-hours)
+splendor-puffer with 128 tries a move against our Hard, 800 games (400 deals): **648 wins, 4 shared, 148 losses = 81.3%**
+(95% 78.5 to 84.0; bar range 78.1 to 84.4): **PASS**. Points 15.5 against 11.5. Time an action 422 ms (longest 1692) in
+Python, against Hard's 71 ms: it used about 6 times Hard's time.
 
 **Limits:** at most 4 jobs at once, 6 job-hours in total with the rehearsal, 38 unfinished jobs over all our repos.
 
